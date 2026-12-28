@@ -115,4 +115,4 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this@MainActivity,
                         "Izinkan overlay dulu", Toast.LENGTH_SHORT).show()
                 } else {
-                    startService(Intent(this@MainActivity, OverlayService::class.java
+                    startService(Intent(this@MainActivity, OverlayService::class.java))
