@@ -27,6 +27,8 @@ class MainActivity : ComponentActivity() {
     private val linkSaluran =
         "https://whatsapp.com/channel/0029VbEEpqoDeOMyEi2SbJ2j"
     private val handler = Handler(Looper.getMainLooper())
+    private val pilihanTombol =
+        mutableMapOf<String, MutableList<TextView>>()
 
     private fun dp(v: Int): Int =
         (v * resources.displayMetrics.density).toInt()
@@ -129,7 +131,6 @@ class MainActivity : ComponentActivity() {
         kunci: String, opsi: List<String>, bawaan: String
     ): LinearLayout {
         val prefs = getSharedPreferences("rzrw", MODE_PRIVATE)
-        var terpilih = prefs.getString(kunci, bawaan) ?: bawaan
         val baris = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -137,10 +138,13 @@ class MainActivity : ComponentActivity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(8) }
         }
-        val tombol = mutableListOf<TextView>()
+        val tombol = pilihanTombol.getOrPut(kunci) {
+            mutableListOf()
+        }
         fun segarkan() {
+            val sekarang = prefs.getString(kunci, bawaan) ?: bawaan
             tombol.forEach { b ->
-                val aktif = b.text.toString() == terpilih
+                val aktif = b.text.toString() == sekarang
                 b.background = if (aktif)
                     gradient(arrayOf("#4ADE80", "#16A34A"), 99)
                 else bgStroke("#12241A", "#1E3A28", 99)
@@ -158,7 +162,6 @@ class MainActivity : ComponentActivity() {
                     if (i < opsi.size - 1) rightMargin = dp(8)
                 }
                 setOnClickListener {
-                    terpilih = o
                     prefs.edit().putString(kunci, o).apply()
                     segarkan()
                 }
@@ -357,6 +360,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showMain() {
+        pilihanTombol.clear()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(34), dp(22), dp(26))
