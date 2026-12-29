@@ -21,6 +21,8 @@ class MainActivity : ComponentActivity() {
 
     private var statusText: TextView? = null
     private val kunciBenar = "RZ-NEW-UPDATE-RZXC7714"
+    private val linkSaluran =
+        "https://whatsapp.com/channel/0029VbEEpqoDeOMyEi2SbJ2j"
 
     private fun dp(v: Int): Int =
         (v * resources.displayMetrics.density).toInt()
@@ -56,6 +58,15 @@ class MainActivity : ComponentActivity() {
         )
     )
 
+    private fun text(
+        s: String, size: Float, color: String, bold: Boolean = false
+    ): TextView = TextView(this).apply {
+        text = s
+        textSize = size
+        setTextColor(Color.parseColor(color))
+        if (bold) setTypeface(typeface, Typeface.BOLD)
+    }
+
     private fun logo(size: Int): TextView =
         text("RZ", 18f, "#0B0B10", true).apply {
             gravity = Gravity.CENTER
@@ -72,15 +83,6 @@ class MainActivity : ComponentActivity() {
             }
             layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
         }
-
-    private fun text(
-        s: String, size: Float, color: String, bold: Boolean = false
-    ): TextView = TextView(this).apply {
-        text = s
-        textSize = size
-        setTextColor(Color.parseColor(color))
-        if (bold) setTypeface(typeface, Typeface.BOLD)
-    }
 
     private fun bigButton(
         label: String, drawable: GradientDrawable, textColor: String
@@ -118,6 +120,15 @@ class MainActivity : ComponentActivity() {
                     .rightMargin = 0
             })
         }
+
+    private fun bukaLink(link: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+        } catch (e: Exception) {
+            Toast.makeText(this, "Tidak bisa membuka link",
+                Toast.LENGTH_SHORT).show()
+        }
+    }
 
     private fun openMlbb() {
         val packages = listOf(
@@ -177,7 +188,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.parseColor("#0B0B10")
         window.navigationBarColor = Color.parseColor("#0B0B10")
-        showLogin()
+        val prefs = getSharedPreferences("rzrw", MODE_PRIVATE)
+        if (prefs.getBoolean("sudah_login", false)) {
+            showMain()
+        } else {
+            showLogin()
+        }
     }
 
     private fun showLogin() {
@@ -247,6 +263,8 @@ class MainActivity : ComponentActivity() {
             setOnClickListener {
                 val isi = input.text.toString().trim().uppercase()
                 if (isi == kunciBenar) {
+                    getSharedPreferences("rzrw", MODE_PRIVATE)
+                        .edit().putBoolean("sudah_login", true).apply()
                     Toast.makeText(this@MainActivity,
                         "Login berhasil", Toast.LENGTH_SHORT).show()
                     showMain()
@@ -262,6 +280,16 @@ class MainActivity : ComponentActivity() {
             }
         })
         root.addView(card)
+
+        root.addView(bigButton("SALURAN",
+            bgStroke("#15151E", "#23232F", 16), "#FFFFFF").apply {
+            setOnClickListener { bukaLink(linkSaluran) }
+        })
+        root.addView(bigButton("GET KEY",
+            bgStroke("#12241A", "#1E3A28", 16), "#22C55E").apply {
+            setOnClickListener { bukaLink(linkSaluran) }
+        })
+
         root.addView(View(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
