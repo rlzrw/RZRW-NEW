@@ -891,8 +891,10 @@ class OverlayService : Service() {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     })
                 } else {
-                    stopService(Intent(this@OverlayService,
-                        LocalVpnService::class.java))
+                    startService(Intent(this@OverlayService,
+                        LocalVpnService::class.java).apply {
+                        action = "STOP"
+                    })
                 }
                 maybeAutoSave()
             },
