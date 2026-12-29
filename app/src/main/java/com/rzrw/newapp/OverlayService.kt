@@ -34,12 +34,13 @@ class OverlayService : Service() {
 
     private lateinit var wm: WindowManager
     private var bubble: TextView? = null
-    private var menu: ScrollView? = null
+    private var menu: LinearLayout? = null
+    private var menuParams: WindowManager.LayoutParams? = null
     private var fpsView: TextView? = null
     private var menuOpen = false
     private var banner: TextView? = null
-    private var homeBox: LinearLayout? = null
-    private var otherBox: LinearLayout? = null
+    private var homeBox: ScrollView? = null
+    private var otherBox: ScrollView? = null
     private var tabHome: TextView? = null
     private var tabOther: TextView? = null
     private var projectBox: LinearLayout? = null
@@ -87,8 +88,8 @@ class OverlayService : Service() {
         if (bold) setTypeface(typeface, Typeface.BOLD)
     }
 
-    private fun logoBadge(label: String, size: Int): TextView =
-        text(label, 12f, "#FFFFFF", true).apply {
+    private fun logoBadge(label: String): TextView =
+        text(label, 11f, "#FFFFFF", true).apply {
             gravity = Gravity.CENTER
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
@@ -98,11 +99,10 @@ class OverlayService : Service() {
                     Color.parseColor("#2563EB")
                 )
             ).apply {
-                cornerRadius = dp(14).toFloat()
+                cornerRadius = dp(12).toFloat()
                 setStroke(dp(1), Color.parseColor("#4B5563"))
             }
-            layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
-                .apply { rightMargin = dp(12) }
+            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
         }
 
     private fun overlayType(): Int =
@@ -171,6 +171,46 @@ class OverlayService : Service() {
         showBanner("${name.uppercase()} TERSIMPAN", true)
     }
 
+    private fun makeDraggable(view: View, isBubble: Boolean) {
+        var downX = 0f
+        var downY = 0f
+        var startX = 0
+        var startY = 0
+        var moved = false
+        view.setOnTouchListener { _, event ->
+            val params = if (isBubble) null else menuParams
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX
+                    downY = event.rawY
+                    if (params != null) {
+                        startX = params.x
+                        startY = params.y
+                    }
+                    moved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (event.rawX - downX).toInt()
+                    val dy = (event.rawY - downY).toInt()
+                    if (kotlin.math.abs(dx) > 8 ||
+                        kotlin.math.abs(dy) > 8) moved = true
+                    if (params != null && menu != null) {
+                        params.x = startX + dx
+                        params.y = startY + dy
+                        wm.updateViewLayout(menu, params)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!moved && isBubble) toggleMenu()
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
     private fun showBubble() {
         val view = text("RZ", 16f, "#FFFFFF", true).apply {
             gravity = Gravity.CENTER
@@ -215,8 +255,8 @@ class OverlayService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - downX).toInt()
                     val dy = (event.rawY - downY).toInt()
-                    if (kotlin.math.abs(dx) > 10 ||
-                        kotlin.math.abs(dy) > 10) moved = true
+                    if (kotlin.math.abs(dx) > 8 ||
+                        kotlin.math.abs(dy) > 8) moved = true
                     params.x = startX + dx
                     params.y = startY + dy
                     wm.updateViewLayout(view, params)
@@ -253,8 +293,8 @@ class OverlayService : Service() {
             text = message
             setTextColor(Color.parseColor("#FFFFFF"))
             background = if (on)
-                gradient(arrayOf("#2563EB", "#1E40AF"), 14)
-            else bgStroke("#1C1C28", "#2A2A38", 14)
+                gradient(arrayOf("#2563EB", "#1E40AF"), 12)
+            else bgStroke("#1C1C28", "#2A2A38", 12)
         }
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
@@ -289,8 +329,7 @@ class OverlayService : Service() {
                 frames++
                 val selisih = frameTimeNanos - last
                 if (selisih >= 1_000_000_000L) {
-                    val fps = frames * 1_000_000_000L / selisih
-                    view.text = "FPS $fps"
+                    view.text = "FPS ${frames * 1_000_000_000L / selisih}"
                     frames = 0
                     last = frameTimeNanos
                 }
@@ -307,13 +346,38 @@ class OverlayService : Service() {
     }
 
     private fun section(title: String): TextView =
-        text("—  $title", 11f, "#60A5FA", true).apply {
-            setPadding(dp(4), dp(20), 0, dp(8))
+        text("—  $title", 10f, "#60A5FA", true).apply {
+            setPadding(dp(2), dp(12), 0, dp(6))
             letterSpacing = 0.25f
         }
 
-    private fun featureRow(
-        logo: String, name: String, desc: String
+    private fun pair(a: View, b: View?): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+            addView(a.apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+                ).apply { rightMargin = dp(8) }
+            })
+            if (b != null) {
+                addView(b.apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                })
+            } else {
+                addView(View(this@OverlayService).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                })
+            }
+        }
+
+    private fun featureCard(
+        logo: String, name: String
     ): LinearLayout {
         val awal = featureState[name] ?: false
         val state = text(
@@ -321,35 +385,36 @@ class OverlayService : Service() {
             if (awal) "#60A5FA" else "#777784", true).apply {
             gravity = Gravity.CENTER
             background = bg("#101018", 99)
-            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setPadding(dp(9), dp(3), dp(9), dp(3))
         }
-        val row = LinearLayout(this).apply {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = bgStroke(
+                "#15151E", if (awal) "#2563EB" else "#23232F", 16)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = bgStroke(
-                "#15151E", if (awal) "#2563EB" else "#23232F", 18)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(8) }
         }
-        row.addView(logoBadge(logo, 42))
-        val labels = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        top.addView(logoBadge(logo))
+        top.addView(View(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        top.addView(state)
+        card.addView(top)
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, 0)
         }
-        labels.addView(text(name, 15f, "#FFFFFF", true))
-        labels.addView(text(desc, 11f, "#777784"))
-        row.addView(labels)
-        row.addView(state)
-        row.addView(Switch(this).apply {
-            isChecked = awal
+        bottom.addView(text(name, 13f, "#FFFFFF", true).apply {
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { leftMargin = dp(8) }
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        bottom.addView(Switch(this).apply {
+            isChecked = awal
             setOnCheckedChangeListener { btn, checked ->
                 btn.isEnabled = false
                 state.text = "..."
@@ -362,9 +427,9 @@ class OverlayService : Service() {
                     state.text = if (checked) "ON" else "OFF"
                     state.setTextColor(Color.parseColor(
                         if (checked) "#60A5FA" else "#777784"))
-                    row.background = bgStroke(
+                    card.background = bgStroke(
                         "#15151E",
-                        if (checked) "#2563EB" else "#23232F", 18)
+                        if (checked) "#2563EB" else "#23232F", 16)
                     btn.isEnabled = true
                     maybeAutoSave()
                     showBanner(
@@ -374,54 +439,56 @@ class OverlayService : Service() {
                 }, 2000)
             }
         })
-        return row
+        card.addView(bottom)
+        return card
     }
 
-    private fun simpleToggle(
-        logo: String, name: String, desc: String,
-        awal: Boolean, onChange: (Boolean) -> Unit
+    private fun simpleCard(
+        logo: String, name: String, awal: Boolean,
+        onChange: (Boolean) -> Unit
     ): LinearLayout {
         val state = text(
             if (awal) "ON" else "OFF", 10f,
             if (awal) "#60A5FA" else "#777784", true).apply {
             gravity = Gravity.CENTER
             background = bg("#101018", 99)
-            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setPadding(dp(9), dp(3), dp(9), dp(3))
         }
-        val row = LinearLayout(this).apply {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = bgStroke(
+                "#15151E", if (awal) "#2563EB" else "#23232F", 16)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = bgStroke(
-                "#15151E", if (awal) "#2563EB" else "#23232F", 18)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(8) }
         }
-        row.addView(logoBadge(logo, 42))
-        val labels = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        top.addView(logoBadge(logo))
+        top.addView(View(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        top.addView(state)
+        card.addView(top)
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, 0)
         }
-        labels.addView(text(name, 15f, "#FFFFFF", true))
-        labels.addView(text(desc, 11f, "#777784"))
-        row.addView(labels)
-        row.addView(state)
-        row.addView(Switch(this).apply {
-            isChecked = awal
+        bottom.addView(text(name, 13f, "#FFFFFF", true).apply {
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { leftMargin = dp(8) }
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        bottom.addView(Switch(this).apply {
+            isChecked = awal
             setOnCheckedChangeListener { _, checked ->
                 state.text = if (checked) "ON" else "OFF"
                 state.setTextColor(Color.parseColor(
                     if (checked) "#60A5FA" else "#777784"))
-                row.background = bgStroke(
+                card.background = bgStroke(
                     "#15151E",
-                    if (checked) "#2563EB" else "#23232F", 18)
+                    if (checked) "#2563EB" else "#23232F", 16)
                 onChange(checked)
                 showBanner(
                     "${name.uppercase()} " +
@@ -429,30 +496,30 @@ class OverlayService : Service() {
                     checked)
             }
         })
-        return row
+        card.addView(bottom)
+        return card
     }
 
-    private fun inputRow(label: String, hintText: String): LinearLayout {
+    private fun inputCard(label: String): LinearLayout {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = bgStroke("#15151E", "#23232F", 18)
-            setPadding(dp(16), dp(10), dp(16), dp(10))
+            background = bgStroke("#15151E", "#23232F", 16)
+            setPadding(dp(12), dp(9), dp(12), dp(9))
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(8) }
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+            ).apply { rightMargin = dp(8) }
         }
-        box.addView(text(label, 10f, "#60A5FA", true).apply {
-            letterSpacing = 0.2f
+        box.addView(text(label, 9f, "#60A5FA", true).apply {
+            letterSpacing = 0.15f
         })
         val field = EditText(this).apply {
-            hint = hintText
+            hint = "Isi sendiri"
             setHintTextColor(Color.parseColor("#555560"))
             setTextColor(Color.parseColor("#FFFFFF"))
-            textSize = 16f
+            textSize = 14f
             inputType = InputType.TYPE_CLASS_NUMBER
             background = null
-            setPadding(0, dp(4), 0, dp(2))
+            setPadding(0, dp(3), 0, dp(1))
             try {
                 val raw = prefs.getString("terakhir", null)
                 if (raw != null) {
@@ -471,15 +538,11 @@ class OverlayService : Service() {
 
     private fun bigButton(
         label: String, drawable: GradientDrawable, textColor: String
-    ): TextView = text(label, 14f, textColor, true).apply {
+    ): TextView = text(label, 13f, textColor, true).apply {
         gravity = Gravity.CENTER
         background = drawable
-        setPadding(0, dp(17), 0, dp(17))
-        letterSpacing = 0.1f
-        layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(10) }
+        setPadding(0, dp(14), 0, dp(14))
+        letterSpacing = 0.08f
     }
 
     private fun refreshProjects() {
@@ -490,7 +553,7 @@ class OverlayService : Service() {
             box.addView(text(
                 "Belum ada project tersimpan", 12f, "#777784").apply {
                 gravity = Gravity.CENTER
-                setPadding(0, dp(14), 0, dp(14))
+                setPadding(0, dp(12), 0, dp(12))
             })
             return
         }
@@ -499,21 +562,24 @@ class OverlayService : Service() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = bgStroke("#15151E", "#23232F", 16)
-                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = bgStroke("#15151E", "#23232F", 14)
+                setPadding(dp(12), dp(10), dp(12), dp(10))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = dp(8) }
             }
-            row.addView(logoBadge("P${i + 1}", 40))
+            row.addView(logoBadge("P${i + 1}").apply {
+                (layoutParams as LinearLayout.LayoutParams)
+                    .rightMargin = dp(10)
+            })
             val labels = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutParams = LinearLayout.LayoutParams(
                     0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
             labels.addView(text(
-                obj.optString("nama", "Project"), 14f, "#FFFFFF", true))
+                obj.optString("nama", "Project"), 13f, "#FFFFFF", true))
             labels.addView(text(
                 "Tersimpan ${obj.optString("waktu", "")}",
                 11f, "#777784"))
@@ -570,30 +636,35 @@ class OverlayService : Service() {
         homeBox?.visibility = if (home) View.VISIBLE else View.GONE
         otherBox?.visibility = if (home) View.GONE else View.VISIBLE
         tabHome?.background = if (home)
-            gradient(arrayOf("#2563EB", "#1E40AF"), 14)
-        else bgStroke("#15151E", "#23232F", 14)
+            gradient(arrayOf("#2563EB", "#1E40AF"), 12)
+        else bgStroke("#15151E", "#23232F", 12)
         tabOther?.background = if (!home)
-            gradient(arrayOf("#2563EB", "#1E40AF"), 14)
-        else bgStroke("#15151E", "#23232F", 14)
+            gradient(arrayOf("#2563EB", "#1E40AF"), 12)
+        else bgStroke("#15151E", "#23232F", 12)
         tabHome?.setTextColor(Color.parseColor(
             if (home) "#FFFFFF" else "#9CA3AF"))
         tabOther?.setTextColor(Color.parseColor(
             if (!home) "#FFFFFF" else "#9CA3AF"))
+        banner?.text = if (home) "PILIH FITUR DI BAWAH"
+            else "MENU LAINNYA"
     }
 
     private fun buildMenu() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = bgStroke("#0B0B10", "#1F2937", 26)
-            setPadding(dp(18), dp(18), dp(18), dp(18))
+            background = bgStroke("#0B0B10", "#1F2937", 24)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            visibility = View.GONE
         }
+        menu = content
+
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = gradient(arrayOf("#1F2937", "#0B0B10"), 20)
-            setPadding(dp(14), dp(14), dp(12), dp(14))
+            background = gradient(arrayOf("#1F2937", "#0B0B10"), 18)
+            setPadding(dp(12), dp(10), dp(10), dp(10))
         }
-        header.addView(text("RZ", 13f, "#FFFFFF", true).apply {
+        header.addView(text("RZ", 12f, "#FFFFFF", true).apply {
             gravity = Gravity.CENTER
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
@@ -606,45 +677,47 @@ class OverlayService : Service() {
                 shape = GradientDrawable.OVAL
                 setStroke(dp(2), Color.parseColor("#9CA3AF"))
             }
-            layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
-                .apply { rightMargin = dp(12) }
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+                .apply { rightMargin = dp(10) }
         })
         val titles = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        titles.addView(text("RZRW MOD", 20f, "#FFFFFF", true))
+        titles.addView(text("RZRW MOD", 18f, "#FFFFFF", true))
         titles.addView(text(
-            "● ONLINE  •  v5.0  •  MLBB", 10f, "#60A5FA", true).apply {
-            letterSpacing = 0.15f
-            setPadding(0, dp(3), 0, 0)
+            "● ONLINE  •  v6.0  •  MLBB  •  TAHAN BUAT GESER",
+            9f, "#60A5FA", true).apply {
+            letterSpacing = 0.1f
+            setPadding(0, dp(2), 0, 0)
         })
         header.addView(titles)
-        header.addView(text("—", 16f, "#FFFFFF", true).apply {
+        header.addView(text("—", 15f, "#FFFFFF", true).apply {
             gravity = Gravity.CENTER
             background = bgStroke("#1C1C28", "#374151", 99)
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
-                .apply { rightMargin = dp(8) }
+            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
+                .apply { rightMargin = dp(7) }
             setOnClickListener { toggleMenu() }
         })
-        header.addView(text("✕", 14f, "#F87171", true).apply {
+        header.addView(text("✕", 13f, "#F87171", true).apply {
             gravity = Gravity.CENTER
             background = bgStroke("#2A1218", "#5B1A22", 99)
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
             setOnClickListener { closeAll() }
         })
         content.addView(header)
+        makeDraggable(header, false)
 
-        banner = text("PILIH FITUR DI BAWAH", 13f, "#9CA3AF", true).apply {
+        banner = text("PILIH FITUR DI BAWAH", 12f, "#9CA3AF", true).apply {
             gravity = Gravity.CENTER
-            background = bgStroke("#101018", "#23232F", 14)
-            setPadding(0, dp(13), 0, dp(13))
+            background = bgStroke("#101018", "#23232F", 12)
+            setPadding(0, dp(10), 0, dp(10))
             letterSpacing = 0.12f
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(12) }
+            ).apply { topMargin = dp(10) }
         }
         content.addView(banner)
 
@@ -653,20 +726,20 @@ class OverlayService : Service() {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(12) }
+            ).apply { topMargin = dp(10) }
         }
-        tabHome = text("HOME", 13f, "#FFFFFF", true).apply {
+        tabHome = text("HOME", 12f, "#FFFFFF", true).apply {
             gravity = Gravity.CENTER
-            setPadding(0, dp(13), 0, dp(13))
+            setPadding(0, dp(11), 0, dp(11))
             letterSpacing = 0.15f
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
             ).apply { rightMargin = dp(8) }
             setOnClickListener { pilihTab(true) }
         }
-        tabOther = text("LAINNYA", 13f, "#9CA3AF", true).apply {
+        tabOther = text("LAINNYA", 12f, "#9CA3AF", true).apply {
             gravity = Gravity.CENTER
-            setPadding(0, dp(13), 0, dp(13))
+            setPadding(0, dp(11), 0, dp(11))
             letterSpacing = 0.15f
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -676,83 +749,111 @@ class OverlayService : Service() {
         tabs.addView(tabOther)
         content.addView(tabs)
 
-        homeBox = LinearLayout(this).apply {
+        val homeInner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        homeBox?.addView(section("MATCH"))
-        homeBox?.addView(featureRow("EE", "Easy Enemy", "Musuh lebih mudah"))
-        homeBox?.addView(featureRow(
-            "FM", "Fast Matching", "Cari match lebih cepat"))
-        homeBox?.addView(featureRow("BT", "Bot Team", "Tim diisi bot"))
-        homeBox?.addView(featureRow(
-            "TP", "Tim Quite Pro", "Tim quite pro"))
-        homeBox?.addView(section("PERFORMANCE"))
-        homeBox?.addView(featureRow("AL", "Anti Lag", "Game lebih lancar"))
-        homeBox?.addView(featureRow(
-            "AC", "Anti Crash", "Cegah keluar sendiri"))
-        homeBox?.addView(featureRow(
-            "EL", "Enemy Lag (MS Network)", "Ping musuh naik"))
-        homeBox?.addView(section("DATA"))
-        homeBox?.addView(inputRow("ID ROOM", "Isi ID room sendiri"))
-        homeBox?.addView(inputRow("ACCOUNT ID", "Isi Account ID sendiri"))
-        homeBox?.addView(inputRow("ID SERVER", "Isi ID server sendiri"))
+        homeInner.addView(section("MATCH"))
+        homeInner.addView(pair(
+            featureCard("EE", "Easy Enemy"),
+            featureCard("FM", "Fast Matching")))
+        homeInner.addView(pair(
+            featureCard("BT", "Bot Team"),
+            featureCard("TP", "Tim Quite Pro")))
+        homeInner.addView(section("PERFORMANCE"))
+        homeInner.addView(pair(
+            featureCard("AL", "Anti Lag"),
+            featureCard("AC", "Anti Crash")))
+        homeInner.addView(pair(
+            featureCard("EL", "Enemy Lag (MS Network)"), null))
+        homeInner.addView(section("DATA"))
+        homeInner.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(inputCard("ID ROOM"))
+            addView(inputCard("ACCOUNT ID"))
+            addView(inputCard("ID SERVER").apply {
+                (layoutParams as LinearLayout.LayoutParams)
+                    .rightMargin = 0
+            })
+        })
+        homeBox = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+            addView(homeInner)
+        }
         content.addView(homeBox)
 
-        otherBox = LinearLayout(this).apply {
+        val otherInner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
         }
-        otherBox?.addView(section("TAMPILAN"))
-        otherBox?.addView(simpleToggle(
-            "FPS", "Tampilkan FPS", "Angka FPS di pojok layar",
-            showFps) { checked ->
-            showFps = checked
-            if (checked) startFps() else stopFps()
-            maybeAutoSave()
-        })
-        otherBox?.addView(section("PROJECT"))
-        otherBox?.addView(simpleToggle(
-            "AS", "Auto Save", "Simpan otomatis tiap perubahan",
-            autoSave) { checked ->
-            autoSave = checked
-            saveLast()
-        })
-        otherBox?.addView(bigButton("SAVE PROJECT",
-            gradient(arrayOf("#3B82F6", "#1D4ED8"), 18),
+        otherInner.addView(section("TAMPILAN & PROJECT"))
+        otherInner.addView(pair(
+            simpleCard("FPS", "Tampilkan FPS", showFps) { checked ->
+                showFps = checked
+                if (checked) startFps() else stopFps()
+                maybeAutoSave()
+            },
+            simpleCard("AS", "Auto Save", autoSave) { checked ->
+                autoSave = checked
+                saveLast()
+            }))
+        otherInner.addView(bigButton("SAVE PROJECT",
+            gradient(arrayOf("#3B82F6", "#1D4ED8"), 16),
             "#FFFFFF").apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT)
             setOnClickListener { saveProject() }
         })
-        otherBox?.addView(section("PROJECT TERSIMPAN"))
+        otherInner.addView(section("PROJECT TERSIMPAN"))
         projectBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        otherBox?.addView(projectBox)
+        otherInner.addView(projectBox)
+        otherBox = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+            addView(otherInner)
+        }
         content.addView(otherBox)
         refreshProjects()
         pilihTab(true)
 
-        content.addView(bigButton("LOGIN MLBB",
-            bgStroke("#FFFFFF", "#FFFFFF", 18), "#0B0B10").apply {
-            setOnClickListener { openMlbb() }
-        })
-
         val progressTrack = FrameLayout(this).apply {
             background = bg("#1C1C28", 99)
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(10)
-            ).apply { topMargin = dp(14) }
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(8)
+            ).apply { topMargin = dp(10) }
             visibility = View.GONE
         }
         val progressFill = View(this).apply {
             background = gradient(arrayOf("#60A5FA", "#2563EB"), 99)
-            layoutParams = FrameLayout.LayoutParams(0, dp(10))
+            layoutParams = FrameLayout.LayoutParams(0, dp(8))
         }
         progressTrack.addView(progressFill)
         content.addView(progressTrack)
 
-        content.addView(bigButton("INJECT NOW",
-            gradient(arrayOf("#3B82F6", "#1D4ED8"), 18),
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+        }
+        bottom.addView(bigButton("LOGIN MLBB",
+            bgStroke("#FFFFFF", "#FFFFFF", 16), "#0B0B10").apply {
+            layoutParams = LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+            ).apply { rightMargin = dp(8) }
+            setOnClickListener { openMlbb() }
+        })
+        bottom.addView(bigButton("INJECT NOW",
+            gradient(arrayOf("#3B82F6", "#1D4ED8"), 16),
             "#FFFFFF").apply {
+            layoutParams = LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             setOnClickListener { view ->
                 val btn = view as TextView
                 btn.isEnabled = false
@@ -771,14 +872,14 @@ class OverlayService : Service() {
                                 progressFill.layoutParams =
                                     FrameLayout.LayoutParams(
                                         progressTrack.width * persen / 100,
-                                        dp(10))
+                                        dp(8))
                             }
                             handler.postDelayed(this, 180)
                         } else {
-                            btn.text = "INJECT BERHASIL 100%"
+                            btn.text = "INJECT 100%"
                             progressFill.layoutParams =
                                 FrameLayout.LayoutParams(
-                                    progressTrack.width, dp(10))
+                                    progressTrack.width, dp(8))
                             showBanner("INJECT BERHASIL 100%", true)
                             saveLast()
                             btn.isEnabled = true
@@ -792,30 +893,27 @@ class OverlayService : Service() {
                 handler.postDelayed(jalan, 180)
             }
         })
+        content.addView(bottom)
         content.addView(text(
-            "RZRW MOD (LOVE MLBB)", 10f, "#6B7280", true).apply {
+            "RZRW MOD (LOVE MLBB)", 9f, "#6B7280", true).apply {
             gravity = Gravity.CENTER
             letterSpacing = 0.25f
-            setPadding(0, dp(18), 0, dp(2))
+            setPadding(0, dp(10), 0, 0)
         })
 
-        menu = ScrollView(this).apply {
-            visibility = View.GONE
-            isVerticalScrollBarEnabled = false
-            addView(content)
-        }
         val layar = resources.displayMetrics
-        val lebar = minOf(dp(350), layar.widthPixels - dp(20))
-        val tinggi = minOf(dp(600), layar.heightPixels - dp(90))
-        val params = WindowManager.LayoutParams(
+        val lebar = minOf(dp(520), (layar.widthPixels * 0.94).toInt())
+        val tinggi = minOf(dp(400), (layar.heightPixels * 0.62).toInt())
+        menuParams = WindowManager.LayoutParams(
             lebar, tinggi, overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dp(56)
+            gravity = Gravity.TOP or Gravity.START
+            x = (layar.widthPixels - lebar) / 2
+            y = dp(48)
         }
-        wm.addView(menu, params)
+        wm.addView(content, menuParams)
     }
 
     override fun onDestroy() {
