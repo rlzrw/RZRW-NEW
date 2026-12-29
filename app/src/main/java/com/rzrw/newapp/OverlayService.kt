@@ -17,6 +17,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
@@ -29,6 +30,7 @@ class OverlayService : Service() {
     private var bubble: TextView? = null
     private var menu: ScrollView? = null
     private var menuOpen = false
+    private var banner: TextView? = null
 
     private fun dp(v: Int): Int =
         (v * resources.displayMetrics.density).toInt()
@@ -80,15 +82,24 @@ class OverlayService : Service() {
     }
 
     private fun showBubble() {
-        val view = text("RZ", 15f, "#0B0B10", true).apply {
+        val view = text("RZ", 16f, "#0B0B10", true).apply {
             gravity = Gravity.CENTER
-            background = gradient(
-                arrayOf("#4ADE80", "#22C55E", "#16A34A"), 99)
-            elevation = dp(10).toFloat()
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(
+                    Color.parseColor("#BBF7D0"),
+                    Color.parseColor("#22C55E"),
+                    Color.parseColor("#15803D")
+                )
+            ).apply {
+                shape = GradientDrawable.OVAL
+                setStroke(dp(2), Color.parseColor("#FFFFFF"))
+            }
+            elevation = dp(12).toFloat()
         }
         bubble = view
         val params = WindowManager.LayoutParams(
-            dp(58), dp(58), overlayType(),
+            dp(60), dp(60), overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
@@ -145,6 +156,19 @@ class OverlayService : Service() {
         stopSelf()
     }
 
+    private fun showBanner(message: String, on: Boolean) {
+        banner?.apply {
+            text = message
+            setTextColor(Color.parseColor(
+                if (on) "#0B0B10" else "#FFFFFF"))
+            background = if (on)
+                gradient(arrayOf("#4ADE80", "#16A34A"), 14)
+            else bgStroke("#1C1C28", "#2A2A38", 14)
+            visibility = View.VISIBLE
+        }
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
     private fun section(title: String): TextView =
         text("—  $title", 11f, "#22C55E", true).apply {
             setPadding(dp(4), dp(20), 0, dp(8))
@@ -183,10 +207,7 @@ class OverlayService : Service() {
         labels.addView(text(name, 15f, "#FFFFFF", true))
         labels.addView(text(desc, 11f, "#777784"))
         row.addView(labels)
-        row.addView(state.apply {
-            (layoutParams as? LinearLayout.LayoutParams)
-            setPadding(dp(10), dp(4), dp(10), dp(4))
-        })
+        row.addView(state)
         row.addView(Switch(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -196,14 +217,21 @@ class OverlayService : Service() {
                 btn.isEnabled = false
                 state.text = "..."
                 state.setTextColor(Color.parseColor("#F59E0B"))
+                showBanner(
+                    "${name.uppercase()} ${if (checked) "ON" else "OFF"}...",
+                    checked)
                 Handler(Looper.getMainLooper()).postDelayed({
                     state.text = if (checked) "ON" else "OFF"
                     state.setTextColor(Color.parseColor(
                         if (checked) "#22C55E" else "#777784"))
+                    row.background = bgStroke(
+                        "#15151E",
+                        if (checked) "#22C55E" else "#23232F", 18)
                     btn.isEnabled = true
-                    Toast.makeText(this@OverlayService,
-                        "$name ${if (checked) "ON" else "OFF"}",
-                        Toast.LENGTH_SHORT).show()
+                    showBanner(
+                        "${name.uppercase()} " +
+                            if (checked) "ON" else "OFF",
+                        checked)
                 }, 2000)
             }
         })
@@ -256,10 +284,24 @@ class OverlayService : Service() {
             "com.mobile.legends.india"
         )
         for (pkg in packages) {
-            val intent = packageManager.getLaunchIntentForPackage(pkg)
-            if (intent != null) {
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                startActivity(intent)
+            val launch = packageManager.getLaunchIntentForPackage(pkg)
+            if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(launch)
+                return
+            }
+            val cari = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+                setPackage(pkg)
+            }
+            val hasil = packageManager.queryIntentActivities(cari, 0)
+            if (hasil.isNotEmpty()) {
+                val info = hasil[0].activityInfo
+                startActivity(Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_LAUNCHER)
+                    setClassName(info.packageName, info.name)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
                 return
             }
         }
@@ -283,36 +325,57 @@ class OverlayService : Service() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = gradient(
-                arrayOf("#12241A", "#0B0B10"), 20)
+            background = gradient(arrayOf("#12241A", "#0B0B10"), 20)
             setPadding(dp(16), dp(14), dp(12), dp(14))
         }
+        header.addView(text("RZ", 13f, "#0B0B10", true).apply {
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#22C55E"))
+                setStroke(dp(2), Color.parseColor("#FFFFFF"))
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
+                .apply { rightMargin = dp(12) }
+        })
         val titles = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        titles.addView(text("RZRW MOD", 21f, "#FFFFFF", true))
+        titles.addView(text("RZRW MOD", 20f, "#FFFFFF", true))
         titles.addView(text(
-            "● ONLINE  •  v3.0  •  MLBB", 10f, "#22C55E", true).apply {
+            "● ONLINE  •  v4.0  •  MLBB", 10f, "#22C55E", true).apply {
             letterSpacing = 0.15f
             setPadding(0, dp(3), 0, 0)
         })
         header.addView(titles)
-        header.addView(text("−", 20f, "#FFFFFF", true).apply {
+        header.addView(text("—", 16f, "#FFFFFF", true).apply {
             gravity = Gravity.CENTER
-            background = bg("#1C1C28", 12)
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+            background = bgStroke("#1C1C28", "#2A2A38", 99)
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
                 .apply { rightMargin = dp(8) }
             setOnClickListener { toggleMenu() }
         })
-        header.addView(text("X", 14f, "#F87171", true).apply {
+        header.addView(text("✕", 14f, "#F87171", true).apply {
             gravity = Gravity.CENTER
-            background = bg("#3B1116", 12)
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+            background = bgStroke("#3B1116", "#5B1A22", 99)
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
             setOnClickListener { closeAll() }
         })
         content.addView(header)
+
+        banner = text("PILIH FITUR DI BAWAH", 13f, "#777784", true).apply {
+            gravity = Gravity.CENTER
+            background = bgStroke("#101018", "#23232F", 14)
+            setPadding(0, dp(13), 0, dp(13))
+            letterSpacing = 0.12f
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+        }
+        content.addView(banner)
 
         content.addView(section("MATCH"))
         content.addView(featureRow("◎", "Easy Enemy", "Musuh lebih mudah"))
@@ -338,33 +401,60 @@ class OverlayService : Service() {
             bgStroke("#FFFFFF", "#FFFFFF", 18), "#0B0B10").apply {
             setOnClickListener { openMlbb() }
         })
+
+        val progressTrack = FrameLayout(this).apply {
+            background = bg("#1C1C28", 99)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(10)
+            ).apply { topMargin = dp(14) }
+            visibility = View.GONE
+        }
+        val progressFill = View(this).apply {
+            background = gradient(arrayOf("#4ADE80", "#16A34A"), 99)
+            layoutParams = FrameLayout.LayoutParams(0, dp(10))
+        }
+        progressTrack.addView(progressFill)
+        content.addView(progressTrack)
+
         content.addView(bigButton("INJECT NOW",
             gradient(arrayOf("#4ADE80", "#16A34A"), 18),
             "#0B0B10").apply {
             setOnClickListener { view ->
                 val btn = view as TextView
                 btn.isEnabled = false
-                var sisa = 12
-                btn.text = "PROSES... $sisa"
+                progressTrack.visibility = View.VISIBLE
+                var persen = 0
+                btn.text = "INJECTING... 0%"
+                showBanner("INJECTING... 0%", true)
                 val handler = Handler(Looper.getMainLooper())
-                val hitung = object : Runnable {
+                val jalan = object : Runnable {
                     override fun run() {
-                        sisa--
-                        if (sisa > 0) {
-                            btn.text = "PROSES... $sisa"
-                            handler.postDelayed(this, 1000)
+                        persen += (1..3).random()
+                        if (persen < 100) {
+                            btn.text = "INJECTING... $persen%"
+                            banner?.text = "INJECTING... $persen%"
+                            progressTrack.post {
+                                progressFill.layoutParams =
+                                    FrameLayout.LayoutParams(
+                                        progressTrack.width * persen / 100,
+                                        dp(10))
+                            }
+                            handler.postDelayed(this, 180)
                         } else {
-                            btn.text = "✓ INJECT BERHASIL"
+                            btn.text = "✓ INJECT BERHASIL 100%"
+                            progressFill.layoutParams =
+                                FrameLayout.LayoutParams(
+                                    progressTrack.width, dp(10))
+                            showBanner("INJECT BERHASIL 100%", true)
                             btn.isEnabled = true
-                            Toast.makeText(this@OverlayService,
-                                "Inject selesai",
-                                Toast.LENGTH_SHORT).show()
-                            handler.postDelayed(
-                                { btn.text = "INJECT NOW" }, 2000)
+                            handler.postDelayed({
+                                btn.text = "INJECT NOW"
+                                progressTrack.visibility = View.GONE
+                            }, 2500)
                         }
                     }
                 }
-                handler.postDelayed(hitung, 1000)
+                handler.postDelayed(jalan, 180)
             }
         })
         content.addView(text(
@@ -381,7 +471,7 @@ class OverlayService : Service() {
         }
         val layar = resources.displayMetrics
         val lebar = minOf(dp(350), layar.widthPixels - dp(20))
-        val tinggi = minOf(dp(560), layar.heightPixels - dp(90))
+        val tinggi = minOf(dp(580), layar.heightPixels - dp(90))
         val params = WindowManager.LayoutParams(
             lebar, tinggi, overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
