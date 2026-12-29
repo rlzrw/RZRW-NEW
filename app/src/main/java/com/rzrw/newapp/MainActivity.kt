@@ -1,5 +1,6 @@
 package com.rzrw.newapp
 
+import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -8,13 +9,15 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 
 class MainActivity : ComponentActivity() {
+
+    private var statusText: TextView? = null
 
     private fun dp(v: Int): Int =
         (v * resources.displayMetrics.density).toInt()
@@ -33,6 +36,13 @@ class MainActivity : ComponentActivity() {
         cornerRadius = dp(radius).toFloat()
     }
 
+    private fun gradient(
+        colors: Array<String>, radius: Int
+    ): GradientDrawable = GradientDrawable(
+        GradientDrawable.Orientation.LEFT_RIGHT,
+        colors.map { Color.parseColor(it) }.toIntArray()
+    ).apply { cornerRadius = dp(radius).toFloat() }
+
     private fun text(
         s: String, size: Float, color: String, bold: Boolean = false
     ): TextView = TextView(this).apply {
@@ -43,11 +53,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun bigButton(
-        label: String, bgColor: String, textColor: String
+        label: String, drawable: GradientDrawable, textColor: String
     ): TextView = text(label, 15f, textColor, true).apply {
         gravity = Gravity.CENTER
-        background = bg(bgColor, 18)
-        setPadding(0, dp(18), 0, dp(18))
+        background = drawable
+        setPadding(0, dp(19), 0, dp(19))
         letterSpacing = 0.08f
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -55,19 +65,61 @@ class MainActivity : ComponentActivity() {
         ).apply { topMargin = dp(12) }
     }
 
+    private fun chip(label: String): TextView =
+        text(label, 11f, "#A7F3C7", true).apply {
+            gravity = Gravity.CENTER
+            background = bgStroke("#12241A", "#1E3A28", 99)
+            setPadding(dp(6), dp(9), dp(6), dp(9))
+            layoutParams = LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+            ).apply { rightMargin = dp(8) }
+        }
+
+    private fun chipRow(a: String, b: String): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+            addView(chip(a))
+            addView(chip(b).apply {
+                (layoutParams as LinearLayout.LayoutParams)
+                    .rightMargin = 0
+            })
+        }
+
     private fun openMlbb() {
         val packages = listOf(
             "com.mobile.legends",
+            "mobile.legends.com",
             "com.mobile.legends.usa",
             "com.mobile.legends.india"
         )
         for (pkg in packages) {
-            val intent = packageManager.getLaunchIntentForPackage(pkg)
-            if (intent != null) {
-                startActivity(intent)
+            val launch = packageManager.getLaunchIntentForPackage(pkg)
+            if (launch != null) {
+                startActivity(launch)
+                return
+            }
+            val cari = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+                setPackage(pkg)
+            }
+            val hasil = packageManager.queryIntentActivities(cari, 0)
+            if (hasil.isNotEmpty()) {
+                val info = hasil[0].activityInfo
+                startActivity(Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_LAUNCHER)
+                    component = ComponentName(info.packageName, info.name)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
                 return
             }
         }
+        Toast.makeText(this,
+            "MLBB tidak ketemu, buka Play Store",
+            Toast.LENGTH_SHORT).show()
         try {
             startActivity(Intent(Intent.ACTION_VIEW,
                 Uri.parse("market://details?id=com.mobile.legends")))
@@ -77,59 +129,103 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun refreshStatus() {
+        val izin = Settings.canDrawOverlays(this)
+        statusText?.text =
+            if (izin) "●  Izin aktif, siap dipakai"
+            else "●  Izin belum aktif"
+        statusText?.setTextColor(Color.parseColor(
+            if (izin) "#22C55E" else "#F59E0B"))
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshStatus()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.parseColor("#0B0B10")
+        window.navigationBarColor = Color.parseColor("#0B0B10")
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(36), dp(22), dp(28))
+            setPadding(dp(22), dp(34), dp(22), dp(26))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(
                     Color.parseColor("#0B0B10"),
-                    Color.parseColor("#0E1A12"),
+                    Color.parseColor("#0E2417"),
+                    Color.parseColor("#07130C"),
                     Color.parseColor("#0B0B10")
                 )
             )
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.MATCH_PARENT
+            )
         }
 
-        root.addView(text("RZ", 15f, "#0B0B10", true).apply {
+        root.addView(text("RZ", 18f, "#0B0B10", true).apply {
             gravity = Gravity.CENTER
-            background = bgStroke("#22C55E", "#FFFFFF", 99)
-            layoutParams = LinearLayout.LayoutParams(dp(58), dp(58))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(
+                    Color.parseColor("#BBF7D0"),
+                    Color.parseColor("#22C55E"),
+                    Color.parseColor("#15803D")
+                )
+            ).apply {
+                shape = GradientDrawable.OVAL
+                setStroke(dp(2), Color.parseColor("#FFFFFF"))
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(70), dp(70))
         })
-        root.addView(text("RZRW MOD", 32f, "#FFFFFF", true).apply {
+        root.addView(text("RZRW MOD", 36f, "#FFFFFF", true).apply {
             setPadding(0, dp(18), 0, 0)
         })
         root.addView(text(
-            "LOVE MLBB  •  v2.0", 12f, "#22C55E", true).apply {
-            letterSpacing = 0.25f
-            setPadding(0, dp(4), 0, dp(24))
+            "LOVE MLBB  •  v4.0  •  NO ROOT", 12f, "#22C55E", true).apply {
+            letterSpacing = 0.22f
+            setPadding(0, dp(5), 0, dp(22))
         })
 
         val statusCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = bgStroke("#17171F", "#262633", 20)
+            background = bgStroke("#15151E", "#23232F", 22)
             setPadding(dp(18), dp(16), dp(18), dp(16))
         }
         statusCard.addView(text(
             "STATUS OVERLAY", 11f, "#777784", true).apply {
             letterSpacing = 0.2f
         })
-        val izin = Settings.canDrawOverlays(this)
+        statusText = text("", 16f, "#F59E0B", true).apply {
+            setPadding(0, dp(7), 0, 0)
+        }
+        statusCard.addView(statusText)
         statusCard.addView(text(
-            if (izin) "●  Izin aktif, siap dipakai"
-            else "●  Izin belum aktif",
-            16f, if (izin) "#22C55E" else "#F59E0B", true
-        ).apply { setPadding(0, dp(6), 0, 0) })
-        statusCard.addView(text(
-            "Tap tombol RZ buat buka / tutup menu",
+            "Tap tombol RZ buat buka / tutup menu, tahan buat geser",
             12f, "#777784"
-        ).apply { setPadding(0, dp(4), 0, 0) })
+        ).apply { setPadding(0, dp(5), 0, 0) })
         root.addView(statusCard)
 
-        root.addView(bigButton(
-            "IZINKAN OVERLAY", "#FFFFFF", "#0B0B10").apply {
+        root.addView(text(
+            "FITUR", 11f, "#777784", true).apply {
+            letterSpacing = 0.25f
+            setPadding(dp(4), dp(22), 0, dp(2))
+        })
+        root.addView(chipRow("Easy Enemy", "Fast Matching"))
+        root.addView(chipRow("Bot Team", "Tim Quite Pro"))
+        root.addView(chipRow("Anti Lag", "Anti Crash"))
+        root.addView(chipRow("Enemy Lag MS", "Inject 0-100%"))
+
+        root.addView(View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        })
+
+        root.addView(bigButton("IZINKAN OVERLAY",
+            bgStroke("#FFFFFF", "#FFFFFF", 18), "#0B0B10").apply {
             setOnClickListener {
                 if (!Settings.canDrawOverlays(this@MainActivity)) {
                     startActivity(Intent(
@@ -142,8 +238,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
         })
-        root.addView(bigButton(
-            "START OVERLAY", "#22C55E", "#0B0B10").apply {
+        root.addView(bigButton("START OVERLAY",
+            gradient(arrayOf("#4ADE80", "#16A34A"), 18),
+            "#0B0B10").apply {
             setOnClickListener {
                 if (Settings.canDrawOverlays(this@MainActivity)) {
                     startService(Intent(
@@ -158,8 +255,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
         })
-        root.addView(bigButton(
-            "STOP OVERLAY", "#3B1116", "#FFFFFF").apply {
+        root.addView(bigButton("STOP OVERLAY",
+            bgStroke("#3B1116", "#5B1A22", 18), "#FFFFFF").apply {
             setOnClickListener {
                 stopService(Intent(
                     this@MainActivity, OverlayService::class.java))
@@ -167,21 +264,18 @@ class MainActivity : ComponentActivity() {
                     "Overlay berhenti", Toast.LENGTH_SHORT).show()
             }
         })
-        root.addView(bigButton(
-            "LOGIN MLBB", "#17171F", "#FFFFFF").apply {
-            background = bgStroke("#17171F", "#262633", 18)
+        root.addView(bigButton("LOGIN MLBB",
+            bgStroke("#15151E", "#23232F", 18), "#FFFFFF").apply {
             setOnClickListener { openMlbb() }
         })
         root.addView(text(
             "RZRW MOD (LOVE MLBB)", 11f, "#555560", true).apply {
             gravity = Gravity.CENTER
-            letterSpacing = 0.2f
-            setPadding(0, dp(28), 0, 0)
+            letterSpacing = 0.25f
+            setPadding(0, dp(22), 0, 0)
         })
 
-        setContentView(ScrollView(this).apply {
-            isVerticalScrollBarEnabled = false
-            addView(root)
-        })
+        setContentView(root)
+        refreshStatus()
     }
 }
