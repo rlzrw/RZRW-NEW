@@ -44,9 +44,13 @@ class OverlayService : Service() {
     private var tabHome: TextView? = null
     private var tabOther: TextView? = null
     private var projectBox: LinearLayout? = null
+    private var loading = false
 
     private val featureState = mutableMapOf<String, Boolean>()
     private val inputFields = mutableMapOf<String, EditText>()
+    private val switches = mutableMapOf<String, Switch>()
+    private val stateLabels = mutableMapOf<String, TextView>()
+    private val cards = mutableMapOf<String, LinearLayout>()
     private var autoSave = true
     private var showFps = false
     private var fpsRunning = false
@@ -158,7 +162,7 @@ class OverlayService : Service() {
     }
 
     private fun maybeAutoSave() {
-        if (autoSave) saveLast()
+        if (autoSave && !loading) saveLast()
     }
 
     private fun saveProject() {
@@ -171,44 +175,44 @@ class OverlayService : Service() {
         showBanner("${name.uppercase()} TERSIMPAN", true)
     }
 
-    private fun makeDraggable(view: View, isBubble: Boolean) {
-        var downX = 0f
-        var downY = 0f
-        var startX = 0
-        var startY = 0
-        var moved = false
-        view.setOnTouchListener { _, event ->
-            val params = if (isBubble) null else menuParams
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = event.rawX
-                    downY = event.rawY
-                    if (params != null) {
-                        startX = params.x
-                        startY = params.y
-                    }
-                    moved = false
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = (event.rawX - downX).toInt()
-                    val dy = (event.rawY - downY).toInt()
-                    if (kotlin.math.abs(dx) > 8 ||
-                        kotlin.math.abs(dy) > 8) moved = true
-                    if (params != null && menu != null) {
-                        params.x = startX + dx
-                        params.y = startY + dy
-                        wm.updateViewLayout(menu, params)
-                    }
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    if (!moved && isBubble) toggleMenu()
-                    true
-                }
-                else -> false
-            }
+    private fun setToggleUi(name: String, on: Boolean) {
+        switches[name]?.isChecked = on
+        stateLabels[name]?.apply {
+            text = if (on) "ON" else "OFF"
+            setTextColor(Color.parseColor(
+                if (on) "#60A5FA" else "#777784"))
         }
+        cards[name]?.background = bgStroke(
+            "#15151E", if (on) "#2563EB" else "#23232F", 16)
+    }
+
+    private fun loadProject(obj: JSONObject) {
+        loading = true
+        val fitur = obj.optJSONObject("fitur") ?: JSONObject()
+        val semuaFitur = listOf(
+            "Easy Enemy", "Fast Matching", "Bot Team", "Tim Quite Pro",
+            "Anti Lag", "Anti Crash", "Enemy Lag (MS Network)"
+        )
+        semuaFitur.forEach { name ->
+            val on = fitur.optBoolean(name, false)
+            featureState[name] = on
+            setToggleUi(name, on)
+        }
+        val data = obj.optJSONObject("data") ?: JSONObject()
+        inputFields.forEach { (label, field) ->
+            field.setText(data.optString(label, ""))
+        }
+        autoSave = obj.optBoolean("autoSave", true)
+        setToggleUi("Auto Save", autoSave)
+        showFps = obj.optBoolean("showFps", false)
+        setToggleUi("Tampilkan FPS", showFps)
+        if (showFps) startFps() else stopFps()
+        loading = false
+        saveLast()
+        pilihTab(true)
+        showBanner(
+            "${obj.optString("nama", "PROJECT").uppercase()} LOADED",
+            true)
     }
 
     private fun showBubble() {
@@ -413,9 +417,10 @@ class OverlayService : Service() {
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
-        bottom.addView(Switch(this).apply {
+        val sw = Switch(this).apply {
             isChecked = awal
             setOnCheckedChangeListener { btn, checked ->
+                if (loading) return@setOnCheckedChangeListener
                 btn.isEnabled = false
                 state.text = "..."
                 state.setTextColor(Color.parseColor("#F59E0B"))
@@ -424,12 +429,7 @@ class OverlayService : Service() {
                     checked)
                 Handler(Looper.getMainLooper()).postDelayed({
                     featureState[name] = checked
-                    state.text = if (checked) "ON" else "OFF"
-                    state.setTextColor(Color.parseColor(
-                        if (checked) "#60A5FA" else "#777784"))
-                    card.background = bgStroke(
-                        "#15151E",
-                        if (checked) "#2563EB" else "#23232F", 16)
+                    setToggleUi(name, checked)
                     btn.isEnabled = true
                     maybeAutoSave()
                     showBanner(
@@ -438,8 +438,12 @@ class OverlayService : Service() {
                         checked)
                 }, 2000)
             }
-        })
+        }
+        bottom.addView(sw)
         card.addView(bottom)
+        switches[name] = sw
+        stateLabels[name] = state
+        cards[name] = card
         return card
     }
 
@@ -480,23 +484,23 @@ class OverlayService : Service() {
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
-        bottom.addView(Switch(this).apply {
+        val sw = Switch(this).apply {
             isChecked = awal
             setOnCheckedChangeListener { _, checked ->
-                state.text = if (checked) "ON" else "OFF"
-                state.setTextColor(Color.parseColor(
-                    if (checked) "#60A5FA" else "#777784"))
-                card.background = bgStroke(
-                    "#15151E",
-                    if (checked) "#2563EB" else "#23232F", 16)
+                if (loading) return@setOnCheckedChangeListener
+                setToggleUi(name, checked)
                 onChange(checked)
                 showBanner(
                     "${name.uppercase()} " +
                         if (checked) "ON" else "OFF",
                     checked)
             }
-        })
+        }
+        bottom.addView(sw)
         card.addView(bottom)
+        switches[name] = sw
+        stateLabels[name] = state
+        cards[name] = card
         return card
     }
 
@@ -568,6 +572,7 @@ class OverlayService : Service() {
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = dp(8) }
+                setOnClickListener { loadProject(obj) }
             }
             row.addView(logoBadge("P${i + 1}").apply {
                 (layoutParams as LinearLayout.LayoutParams)
@@ -584,9 +589,10 @@ class OverlayService : Service() {
                 "Tersimpan ${obj.optString("waktu", "")}",
                 11f, "#777784"))
             row.addView(labels)
-            row.addView(text("AMAN", 10f, "#60A5FA", true).apply {
-                background = bg("#101A2E", 99)
-                setPadding(dp(10), dp(5), dp(10), dp(5))
+            row.addView(text("LOAD", 11f, "#FFFFFF", true).apply {
+                background = gradient(arrayOf("#3B82F6", "#1D4ED8"), 99)
+                setPadding(dp(14), dp(8), dp(14), dp(8))
+                setOnClickListener { loadProject(obj) }
             })
             box.addView(row)
         }
@@ -645,8 +651,32 @@ class OverlayService : Service() {
             if (home) "#FFFFFF" else "#9CA3AF"))
         tabOther?.setTextColor(Color.parseColor(
             if (!home) "#FFFFFF" else "#9CA3AF"))
-        banner?.text = if (home) "PILIH FITUR DI BAWAH"
-            else "MENU LAINNYA"
+    }
+
+    private fun makeDraggable(header: View) {
+        var downX = 0f
+        var downY = 0f
+        var startX = 0
+        var startY = 0
+        header.setOnTouchListener { _, event ->
+            val params = menuParams ?: return@setOnTouchListener false
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX
+                    downY = event.rawY
+                    startX = params.x
+                    startY = params.y
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    params.x = startX + (event.rawX - downX).toInt()
+                    params.y = startY + (event.rawY - downY).toInt()
+                    menu?.let { wm.updateViewLayout(it, params) }
+                    true
+                }
+                else -> false
+            }
+        }
     }
 
     private fun buildMenu() {
@@ -687,7 +717,7 @@ class OverlayService : Service() {
         }
         titles.addView(text("RZRW MOD", 18f, "#FFFFFF", true))
         titles.addView(text(
-            "● ONLINE  •  v6.0  •  MLBB  •  TAHAN BUAT GESER",
+            "● ONLINE  •  v7.0  •  MLBB  •  TAHAN BUAT GESER",
             9f, "#60A5FA", true).apply {
             letterSpacing = 0.1f
             setPadding(0, dp(2), 0, 0)
@@ -707,7 +737,7 @@ class OverlayService : Service() {
             setOnClickListener { closeAll() }
         })
         content.addView(header)
-        makeDraggable(header, false)
+        makeDraggable(header)
 
         banner = text("PILIH FITUR DI BAWAH", 12f, "#9CA3AF", true).apply {
             gravity = Gravity.CENTER
@@ -805,7 +835,7 @@ class OverlayService : Service() {
                 LinearLayout.LayoutParams.WRAP_CONTENT)
             setOnClickListener { saveProject() }
         })
-        otherInner.addView(section("PROJECT TERSIMPAN"))
+        otherInner.addView(section("PROJECT TERSIMPAN — PENCET BUAT LOAD"))
         projectBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
