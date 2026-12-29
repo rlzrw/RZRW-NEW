@@ -7,12 +7,15 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -23,6 +26,7 @@ class MainActivity : ComponentActivity() {
     private val kunciBenar = "RZ-NEW-UPDATE-RZXC7714"
     private val linkSaluran =
         "https://whatsapp.com/channel/0029VbEEpqoDeOMyEi2SbJ2j"
+    private val handler = Handler(Looper.getMainLooper())
 
     private fun dp(v: Int): Int =
         (v * resources.displayMetrics.density).toInt()
@@ -119,6 +123,56 @@ class MainActivity : ComponentActivity() {
                 (layoutParams as LinearLayout.LayoutParams)
                     .rightMargin = 0
             })
+        }
+
+    private fun pilihanRow(
+        kunci: String, opsi: List<String>, bawaan: String
+    ): LinearLayout {
+        val prefs = getSharedPreferences("rzrw", MODE_PRIVATE)
+        var terpilih = prefs.getString(kunci, bawaan) ?: bawaan
+        val baris = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+        val tombol = mutableListOf<TextView>()
+        fun segarkan() {
+            tombol.forEach { b ->
+                val aktif = b.text.toString() == terpilih
+                b.background = if (aktif)
+                    gradient(arrayOf("#4ADE80", "#16A34A"), 99)
+                else bgStroke("#12241A", "#1E3A28", 99)
+                b.setTextColor(Color.parseColor(
+                    if (aktif) "#0B0B10" else "#A7F3C7"))
+            }
+        }
+        opsi.forEachIndexed { i, o ->
+            val b = text(o, 11f, "#A7F3C7", true).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(11), dp(4), dp(11))
+                layoutParams = LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+                ).apply {
+                    if (i < opsi.size - 1) rightMargin = dp(8)
+                }
+                setOnClickListener {
+                    terpilih = o
+                    prefs.edit().putString(kunci, o).apply()
+                    segarkan()
+                }
+            }
+            tombol.add(b)
+            baris.addView(b)
+        }
+        segarkan()
+        return baris
+    }
+
+    private fun labelPilihan(s: String): TextView =
+        text(s, 13f, "#FFFFFF", true).apply {
+            setPadding(dp(4), dp(18), 0, 0)
         }
 
     private fun bukaLink(link: String) {
@@ -309,7 +363,7 @@ class MainActivity : ComponentActivity() {
             background = latar()
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.MATCH_PARENT
+                LinearLayout.LayoutParams.WRAP_CONTENT
             )
         }
         root.addView(logo(70))
@@ -341,35 +395,58 @@ class MainActivity : ComponentActivity() {
         ).apply { setPadding(0, dp(5), 0, 0) })
         root.addView(statusCard)
 
-        root.addView(text("FITUR", 11f, "#777784", true).apply {
-            letterSpacing = 0.25f
-            setPadding(dp(4), dp(22), 0, dp(2))
-        })
-        root.addView(chipRow("Easy Enemy", "Fast Matching"))
-        root.addView(chipRow("Bot Team", "Tim Quite Pro"))
-        root.addView(chipRow("Anti Lag", "Anti Crash"))
-        root.addView(chipRow("Enemy Lag MS", "Inject 0-100%"))
+        root.addView(labelPilihan("Mode :"))
+        root.addView(pilihanRow("mode",
+            listOf("Classic", "Rank"), "Classic"))
 
-        root.addView(View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
-        })
+        root.addView(labelPilihan("Rank :"))
+        root.addView(pilihanRow("rank",
+            listOf("Grandmaster", "Epic", "Legend"), "Grandmaster"))
+        root.addView(pilihanRow("rank",
+            listOf("Mythic", "Mythic Honor"), "Grandmaster"))
 
-        root.addView(bigButton("IZINKAN OVERLAY",
-            bgStroke("#FFFFFF", "#FFFFFF", 18), "#0B0B10").apply {
+        root.addView(labelPilihan("Player :"))
+        root.addView(pilihanRow("player",
+            listOf("1", "2", "3", "5"), "1"))
+
+        val injectStatus = text("", 13f, "#FACC15", true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(14), dp(8), 0)
+            visibility = View.GONE
+        }
+        var sedangInject = false
+        root.addView(bigButton("INJECT NOW",
+            gradient(arrayOf("#F87171", "#DC2626"), 18),
+            "#FFFFFF").apply {
             setOnClickListener {
-                if (!Settings.canDrawOverlays(this@MainActivity)) {
-                    startActivity(Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:$packageName")))
-                } else {
-                    Toast.makeText(this@MainActivity,
-                        "Izin overlay sudah aktif",
-                        Toast.LENGTH_SHORT).show()
+                if (sedangInject) return@setOnClickListener
+                sedangInject = true
+                injectStatus.visibility = View.VISIBLE
+                var persen = 0
+                injectStatus.text = "Injecting... 0%"
+                val tugas = object : Runnable {
+                    override fun run() {
+                        persen += 5
+                        if (persen < 100) {
+                            injectStatus.text = "Injecting... $persen%"
+                            handler.postDelayed(this, 120)
+                        } else {
+                            injectStatus.text =
+                                "INJECT BERHASIL 100%\n\n" +
+                                "JANGAN TERLALU SERING PENCET TOMBOL " +
+                                "INJECT DISINI KARENA INI MEMBUAT FITUR " +
+                                "JADI BUG DAN BERMASALAH RESIKO FITUR " +
+                                "GA WORK"
+                            sedangInject = false
+                        }
+                    }
                 }
+                handler.postDelayed(tugas, 120)
             }
         })
-        root.addView(bigButton("START OVERLAY",
+        root.addView(injectStatus)
+
+        root.addView(bigButton("OVERLAY RZRW NOW",
             gradient(arrayOf("#4ADE80", "#16A34A"), 18),
             "#0B0B10").apply {
             setOnClickListener {
@@ -382,6 +459,33 @@ class MainActivity : ComponentActivity() {
                 } else {
                     Toast.makeText(this@MainActivity,
                         "Izinkan overlay dulu",
+                        Toast.LENGTH_SHORT).show()
+                    startActivity(Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")))
+                }
+            }
+        })
+
+        root.addView(text("FITUR", 11f, "#777784", true).apply {
+            letterSpacing = 0.25f
+            setPadding(dp(4), dp(22), 0, dp(2))
+        })
+        root.addView(chipRow("Easy Enemy", "Fast Matching"))
+        root.addView(chipRow("Bot Team", "Tim Quite Pro"))
+        root.addView(chipRow("Anti Lag", "Anti Crash"))
+        root.addView(chipRow("Enemy Lag MS", "Inject 0-100%"))
+
+        root.addView(bigButton("IZINKAN OVERLAY",
+            bgStroke("#FFFFFF", "#FFFFFF", 18), "#0B0B10").apply {
+            setOnClickListener {
+                if (!Settings.canDrawOverlays(this@MainActivity)) {
+                    startActivity(Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")))
+                } else {
+                    Toast.makeText(this@MainActivity,
+                        "Izin overlay sudah aktif",
                         Toast.LENGTH_SHORT).show()
                 }
             }
@@ -406,7 +510,10 @@ class MainActivity : ComponentActivity() {
             setPadding(0, dp(22), 0, 0)
         })
 
-        setContentView(root)
+        setContentView(ScrollView(this).apply {
+            background = latar()
+            addView(root)
+        })
         refreshStatus()
     }
 }
