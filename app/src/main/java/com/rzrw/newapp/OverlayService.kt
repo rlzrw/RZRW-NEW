@@ -41,8 +41,10 @@ class OverlayService : Service() {
     private var banner: TextView? = null
     private var homeBox: ScrollView? = null
     private var otherBox: ScrollView? = null
+    private var vpnBox: ScrollView? = null
     private var tabHome: TextView? = null
     private var tabOther: TextView? = null
+    private var tabVpn: TextView? = null
     private var projectBox: LinearLayout? = null
     private var loading = false
 
@@ -191,7 +193,8 @@ class OverlayService : Service() {
         val fitur = obj.optJSONObject("fitur") ?: JSONObject()
         val semuaFitur = listOf(
             "Easy Enemy", "Fast Matching", "Bot Team", "Tim Quite Pro",
-            "Anti Lag", "Anti Crash", "Enemy Lag (MS Network)"
+            "Anti Lag", "Anti Crash", "Enemy Lag (MS Network)",
+            "VPN Aktif", "Bypass"
         )
         semuaFitur.forEach { name ->
             val on = fitur.optBoolean(name, false)
@@ -216,7 +219,7 @@ class OverlayService : Service() {
     }
 
     private fun showBubble() {
-        val view = text("RZ", 16f, "#FFFFFF", true).apply {
+        val view = text("RZ", 11f, "#FFFFFF", true).apply {
             gravity = Gravity.CENTER
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
@@ -233,7 +236,7 @@ class OverlayService : Service() {
         }
         bubble = view
         val params = WindowManager.LayoutParams(
-            dp(60), dp(60), overlayType(),
+            dp(38), dp(38), overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
@@ -350,7 +353,7 @@ class OverlayService : Service() {
     }
 
     private fun section(title: String): TextView =
-        text("—  $title", 10f, "#60A5FA", true).apply {
+        text("-  $title", 10f, "#60A5FA", true).apply {
             setPadding(dp(2), dp(12), 0, dp(6))
             letterSpacing = 0.25f
         }
@@ -639,6 +642,9 @@ class OverlayService : Service() {
     }
 
     private fun pilihTab(home: Boolean) {
+        vpnBox?.visibility = View.GONE
+        tabVpn?.background = bgStroke("#15151E", "#23232F", 12)
+        tabVpn?.setTextColor(Color.parseColor("#9CA3AF"))
         homeBox?.visibility = if (home) View.VISIBLE else View.GONE
         otherBox?.visibility = if (home) View.GONE else View.VISIBLE
         tabHome?.background = if (home)
@@ -651,6 +657,18 @@ class OverlayService : Service() {
             if (home) "#FFFFFF" else "#9CA3AF"))
         tabOther?.setTextColor(Color.parseColor(
             if (!home) "#FFFFFF" else "#9CA3AF"))
+    }
+
+    private fun pilihTabVpn() {
+        homeBox?.visibility = View.GONE
+        otherBox?.visibility = View.GONE
+        vpnBox?.visibility = View.VISIBLE
+        tabVpn?.background = gradient(arrayOf("#2563EB", "#1E40AF"), 12)
+        tabVpn?.setTextColor(Color.parseColor("#FFFFFF"))
+        tabHome?.background = bgStroke("#15151E", "#23232F", 12)
+        tabHome?.setTextColor(Color.parseColor("#9CA3AF"))
+        tabOther?.background = bgStroke("#15151E", "#23232F", 12)
+        tabOther?.setTextColor(Color.parseColor("#9CA3AF"))
     }
 
     private fun makeDraggable(header: View) {
@@ -717,13 +735,13 @@ class OverlayService : Service() {
         }
         titles.addView(text("RZRW MOD", 18f, "#FFFFFF", true))
         titles.addView(text(
-            "● ONLINE  •  v7.0  •  MLBB  •  TAHAN BUAT GESER",
+            "● ONLINE  •  v7.1  •  MLBB  •  TAHAN BUAT GESER",
             9f, "#60A5FA", true).apply {
             letterSpacing = 0.1f
             setPadding(0, dp(2), 0, 0)
         })
         header.addView(titles)
-        header.addView(text("—", 15f, "#FFFFFF", true).apply {
+        header.addView(text("-", 15f, "#FFFFFF", true).apply {
             gravity = Gravity.CENTER
             background = bgStroke("#1C1C28", "#374151", 99)
             layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
@@ -772,11 +790,21 @@ class OverlayService : Service() {
             setPadding(0, dp(11), 0, dp(11))
             letterSpacing = 0.15f
             layoutParams = LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+            ).apply { rightMargin = dp(8) }
             setOnClickListener { pilihTab(false) }
+        }
+        tabVpn = text("VPN", 12f, "#9CA3AF", true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(11), 0, dp(11))
+            letterSpacing = 0.15f
+            layoutParams = LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener { pilihTabVpn() }
         }
         tabs.addView(tabHome)
         tabs.addView(tabOther)
+        tabs.addView(tabVpn)
         content.addView(tabs)
 
         val homeInner = LinearLayout(this).apply {
@@ -835,7 +863,7 @@ class OverlayService : Service() {
                 LinearLayout.LayoutParams.WRAP_CONTENT)
             setOnClickListener { saveProject() }
         })
-        otherInner.addView(section("PROJECT TERSIMPAN — PENCET BUAT LOAD"))
+        otherInner.addView(section("PROJECT TERSIMPAN - PENCET BUAT LOAD"))
         projectBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -848,6 +876,39 @@ class OverlayService : Service() {
             addView(otherInner)
         }
         content.addView(otherBox)
+
+        val vpnInner = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        vpnInner.addView(section("VPN"))
+        vpnInner.addView(pair(
+            simpleCard("VPN", "VPN Aktif",
+                featureState["VPN Aktif"] ?: false) { checked ->
+                featureState["VPN Aktif"] = checked
+                if (checked) {
+                    startActivity(Intent(this@OverlayService,
+                        VpnPermissionActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    })
+                } else {
+                    stopService(Intent(this@OverlayService,
+                        LocalVpnService::class.java))
+                }
+                maybeAutoSave()
+            },
+            simpleCard("BP", "Bypass",
+                featureState["Bypass"] ?: false) { checked ->
+                featureState["Bypass"] = checked
+                maybeAutoSave()
+            }))
+        vpnBox = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+            addView(vpnInner)
+        }
+        content.addView(vpnBox)
         refreshProjects()
         pilihTab(true)
 
