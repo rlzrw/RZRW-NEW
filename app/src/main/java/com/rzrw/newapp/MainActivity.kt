@@ -8,8 +8,10 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -18,6 +20,7 @@ import androidx.activity.ComponentActivity
 class MainActivity : ComponentActivity() {
 
     private var statusText: TextView? = null
+    private val kunciBenar = "RZ-NEW-UPDATE-RZXC7714"
 
     private fun dp(v: Int): Int =
         (v * resources.displayMetrics.density).toInt()
@@ -42,6 +45,33 @@ class MainActivity : ComponentActivity() {
         GradientDrawable.Orientation.LEFT_RIGHT,
         colors.map { Color.parseColor(it) }.toIntArray()
     ).apply { cornerRadius = dp(radius).toFloat() }
+
+    private fun latar(): GradientDrawable = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(
+            Color.parseColor("#0B0B10"),
+            Color.parseColor("#0E2417"),
+            Color.parseColor("#07130C"),
+            Color.parseColor("#0B0B10")
+        )
+    )
+
+    private fun logo(size: Int): TextView =
+        text("RZ", 18f, "#0B0B10", true).apply {
+            gravity = Gravity.CENTER
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(
+                    Color.parseColor("#BBF7D0"),
+                    Color.parseColor("#22C55E"),
+                    Color.parseColor("#15803D")
+                )
+            ).apply {
+                shape = GradientDrawable.OVAL
+                setStroke(dp(2), Color.parseColor("#FFFFFF"))
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
+        }
 
     private fun text(
         s: String, size: Float, color: String, bold: Boolean = false
@@ -147,40 +177,114 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.parseColor("#0B0B10")
         window.navigationBarColor = Color.parseColor("#0B0B10")
+        showLogin()
+    }
 
+    private fun showLogin() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(34), dp(22), dp(26))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(
-                    Color.parseColor("#0B0B10"),
-                    Color.parseColor("#0E2417"),
-                    Color.parseColor("#07130C"),
-                    Color.parseColor("#0B0B10")
-                )
-            )
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(24), dp(40), dp(24), dp(28))
+            background = latar()
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.MATCH_PARENT
             )
         }
-
-        root.addView(text("RZ", 18f, "#0B0B10", true).apply {
-            gravity = Gravity.CENTER
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(
-                    Color.parseColor("#BBF7D0"),
-                    Color.parseColor("#22C55E"),
-                    Color.parseColor("#15803D")
-                )
-            ).apply {
-                shape = GradientDrawable.OVAL
-                setStroke(dp(2), Color.parseColor("#FFFFFF"))
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(70), dp(70))
+        root.addView(View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         })
+        root.addView(logo(84))
+        root.addView(text("RZRW MOD", 34f, "#FFFFFF", true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(20), 0, 0)
+        })
+        root.addView(text(
+            "MASUKKAN KEY UNTUK LOGIN", 11f, "#22C55E", true).apply {
+            gravity = Gravity.CENTER
+            letterSpacing = 0.22f
+            setPadding(0, dp(6), 0, dp(28))
+        })
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = bgStroke("#15151E", "#23232F", 22)
+            setPadding(dp(18), dp(16), dp(18), dp(18))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        card.addView(text("KEY", 11f, "#777784", true).apply {
+            letterSpacing = 0.25f
+        })
+        val input = EditText(this).apply {
+            hint = "RZ-XXXX-XXXX-XXXXXXXX"
+            setHintTextColor(Color.parseColor("#555560"))
+            setTextColor(Color.parseColor("#FFFFFF"))
+            textSize = 15f
+            setTypeface(typeface, Typeface.BOLD)
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            background = bgStroke("#0B0B10", "#2A2A38", 14)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+        }
+        card.addView(input)
+        val error = text("", 12f, "#F87171", true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, 0)
+            visibility = View.GONE
+        }
+        card.addView(error)
+        card.addView(bigButton("LOGIN",
+            gradient(arrayOf("#4ADE80", "#16A34A"), 16),
+            "#0B0B10").apply {
+            setOnClickListener {
+                val isi = input.text.toString().trim().uppercase()
+                if (isi == kunciBenar) {
+                    Toast.makeText(this@MainActivity,
+                        "Login berhasil", Toast.LENGTH_SHORT).show()
+                    showMain()
+                } else if (isi.isEmpty()) {
+                    error.text = "Key-nya masih kosong"
+                    error.visibility = View.VISIBLE
+                } else {
+                    error.text = "Key salah, coba lagi"
+                    error.visibility = View.VISIBLE
+                    input.background =
+                        bgStroke("#0B0B10", "#F87171", 14)
+                }
+            }
+        })
+        root.addView(card)
+        root.addView(View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        })
+        root.addView(text(
+            "RZRW MOD (LOVE MLBB)", 11f, "#555560", true).apply {
+            gravity = Gravity.CENTER
+            letterSpacing = 0.25f
+        })
+        setContentView(root)
+    }
+
+    private fun showMain() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(34), dp(22), dp(26))
+            background = latar()
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        root.addView(logo(70))
         root.addView(text("RZRW MOD", 36f, "#FFFFFF", true).apply {
             setPadding(0, dp(18), 0, 0)
         })
@@ -209,8 +313,7 @@ class MainActivity : ComponentActivity() {
         ).apply { setPadding(0, dp(5), 0, 0) })
         root.addView(statusCard)
 
-        root.addView(text(
-            "FITUR", 11f, "#777784", true).apply {
+        root.addView(text("FITUR", 11f, "#777784", true).apply {
             letterSpacing = 0.25f
             setPadding(dp(4), dp(22), 0, dp(2))
         })
