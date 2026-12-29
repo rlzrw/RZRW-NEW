@@ -11,6 +11,10 @@ class LocalVpnService : VpnService() {
     override fun onStartCommand(
         intent: Intent?, flags: Int, startId: Int
     ): Int {
+        if (intent?.action == "STOP") {
+            matikan()
+            return START_NOT_STICKY
+        }
         if (tun == null) {
             tun = Builder()
                 .setSession("RZRW VPN")
@@ -19,7 +23,13 @@ class LocalVpnService : VpnService() {
                 .setMtu(1500)
                 .establish()
         }
-        return START_STICKY
+        return START_NOT_STICKY
+    }
+
+    private fun matikan() {
+        try { tun?.close() } catch (e: Exception) { }
+        tun = null
+        stopSelf()
     }
 
     override fun onDestroy() {
@@ -29,7 +39,7 @@ class LocalVpnService : VpnService() {
     }
 
     override fun onRevoke() {
-        stopSelf()
+        matikan()
         super.onRevoke()
     }
 }
