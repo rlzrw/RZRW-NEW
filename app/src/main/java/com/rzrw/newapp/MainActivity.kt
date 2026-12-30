@@ -3,6 +3,7 @@ package com.rzrw.newapp
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
@@ -14,8 +15,10 @@ import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -27,7 +30,7 @@ class MainActivity : ComponentActivity() {
 
     private var statusText: TextView? = null
     private var videoBg: VideoView? = null
-    private val kunciBenar = "RZ-NEW-UPDATE-RZXC7714"
+    private val kunciBenar = "RZRW-FREE-XCMOD-1234"
     private val linkSaluran =
         "https://whatsapp.com/channel/0029VbEEpqoDeOMyEi2SbJ2j"
     private val handler = Handler(Looper.getMainLooper())
@@ -75,20 +78,16 @@ class MainActivity : ComponentActivity() {
         if (bold) setTypeface(typeface, Typeface.BOLD)
     }
 
-    private fun logo(size: Int): TextView =
-        text("RZ", 18f, "#FFFFFF", true).apply {
-            gravity = Gravity.CENTER
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(
-                    Color.parseColor("#4B5563"),
-                    Color.parseColor("#111827"),
-                    Color.parseColor("#DC2626")
-                )
-            ).apply {
-                shape = GradientDrawable.OVAL
-                setStroke(dp(2), Color.parseColor("#D1D5DB"))
+    private fun logo(size: Int): ImageView =
+        ImageView(this).apply {
+            setImageResource(R.drawable.rzrw_logo)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setOval(0, 0, view.width, view.height)
+                }
             }
+            clipToOutline = true
             layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
         }
 
@@ -218,7 +217,7 @@ class MainActivity : ComponentActivity() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
         } catch (e: Exception) {
-            Toast.makeText(this, "Tidak bisa membuka link",
+            Toast.makeText(this, "Tidak bisa membuka tautan",
                 Toast.LENGTH_SHORT).show()
         }
     }
@@ -317,7 +316,7 @@ class MainActivity : ComponentActivity() {
             setPadding(0, dp(20), 0, 0)
         })
         root.addView(text(
-            "MASUKKAN KEY UNTUK LOGIN", 11f, "#EF4444", true).apply {
+            "MASUKKAN KEY UNTUK MASUK", 11f, "#EF4444", true).apply {
             gravity = Gravity.CENTER
             letterSpacing = 0.22f
             setPadding(0, dp(6), 0, dp(28))
@@ -336,7 +335,7 @@ class MainActivity : ComponentActivity() {
             letterSpacing = 0.25f
         })
         val input = EditText(this).apply {
-            hint = "RZ-XXXX-XXXX-XXXXXXXX"
+            hint = "XXXX-XXXX-XXXXX-XXXX"
             setHintTextColor(Color.parseColor("#6B7280"))
             setTextColor(Color.parseColor("#FFFFFF"))
             textSize = 15f
@@ -357,7 +356,7 @@ class MainActivity : ComponentActivity() {
             visibility = View.GONE
         }
         card.addView(error)
-        card.addView(bigButton("LOGIN",
+        card.addView(bigButton("MASUK",
             gradient(arrayOf("#EF4444", "#991B1B"), 16),
             "#FFFFFF").apply {
             setOnClickListener {
@@ -366,7 +365,7 @@ class MainActivity : ComponentActivity() {
                     getSharedPreferences("rzrw", MODE_PRIVATE)
                         .edit().putBoolean("sudah_login", true).apply()
                     Toast.makeText(this@MainActivity,
-                        "Login berhasil", Toast.LENGTH_SHORT).show()
+                        "Berhasil masuk", Toast.LENGTH_SHORT).show()
                     showMain()
                 } else if (isi.isEmpty()) {
                     error.text = "Key-nya masih kosong"
@@ -385,7 +384,7 @@ class MainActivity : ComponentActivity() {
             bgStroke("#1F1F24", "#4B5563", 16), "#FFFFFF").apply {
             setOnClickListener { bukaLink(linkSaluran) }
         })
-        root.addView(bigButton("GET KEY",
+        root.addView(bigButton("AMBIL KEY",
             bgStroke("#2A0A0A", "#7F1D1D", 16), "#FCA5A5").apply {
             setOnClickListener { bukaLink(linkSaluran) }
         })
@@ -418,7 +417,7 @@ class MainActivity : ComponentActivity() {
             setShadowLayer(8f, 0f, 3f, Color.BLACK)
         })
         root.addView(text(
-            "LOVE MLBB  •  v4.0  •  NO ROOT", 12f, "#FCA5A5", true).apply {
+            "LOVE MLBB  •  v4.0  •  TANPA ROOT", 12f, "#FCA5A5", true).apply {
             letterSpacing = 0.22f
             setPadding(0, dp(5), 0, dp(22))
             setShadowLayer(6f, 0f, 2f, Color.BLACK)
@@ -430,7 +429,7 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(18), dp(16), dp(18), dp(16))
         }
         statusCard.addView(text(
-            "STATUS OVERLAY", 11f, "#9CA3AF", true).apply {
+            "STATUS MELAYANG", 11f, "#9CA3AF", true).apply {
             letterSpacing = 0.2f
         })
         statusText = text("", 16f, "#F59E0B", true).apply {
@@ -438,7 +437,7 @@ class MainActivity : ComponentActivity() {
         }
         statusCard.addView(statusText)
         statusCard.addView(text(
-            "Tap tombol RZ buat buka / tutup menu, tahan buat geser",
+            "Ketuk foto RZ buat buka / tutup menu, tahan buat geser",
             12f, "#D1D5DB"
         ).apply { setPadding(0, dp(5), 0, 0) })
         root.addView(statusCard)
@@ -460,7 +459,7 @@ class MainActivity : ComponentActivity() {
             )
         }
         val tombolServer = mutableListOf<TextView>()
-        listOf("Original Server", "Advance Server")
+        listOf("Server Asli", "Server Uji Coba")
             .forEachIndexed { i, nama ->
                 val b = text(nama, 13f, "#D1D5DB", true).apply {
                     gravity = Gravity.CENTER
@@ -492,14 +491,14 @@ class MainActivity : ComponentActivity() {
 
         fiturBox.addView(labelPilihan("Mode :"))
         fiturBox.addView(dropdown("mode",
-            listOf("Classic", "Rank"), "Classic"))
+            listOf("Klasik", "Rank"), "Klasik"))
 
-        fiturBox.addView(labelPilihan("Rank :"))
+        fiturBox.addView(labelPilihan("Peringkat :"))
         fiturBox.addView(dropdown("rank",
             listOf("Grandmaster", "Epic", "Legend",
                 "Mythic", "Mythic Honor"), "Grandmaster"))
 
-        fiturBox.addView(labelPilihan("Player :"))
+        fiturBox.addView(labelPilihan("Pemain :"))
         fiturBox.addView(dropdown("player",
             listOf("1", "2", "3", "5"), "1"))
 
@@ -510,7 +509,7 @@ class MainActivity : ComponentActivity() {
             setShadowLayer(6f, 0f, 2f, Color.BLACK)
         }
         var sedangInject = false
-        fiturBox.addView(bigButton("INJECT NOW",
+        fiturBox.addView(bigButton("SUNTIK SEKARANG",
             gradient(arrayOf("#F87171", "#DC2626"), 18),
             "#FFFFFF").apply {
             setOnClickListener {
@@ -518,18 +517,18 @@ class MainActivity : ComponentActivity() {
                 sedangInject = true
                 injectStatus.visibility = View.VISIBLE
                 var persen = 0
-                injectStatus.text = "Injecting... 0%"
+                injectStatus.text = "Menyuntik... 0%"
                 val tugas = object : Runnable {
                     override fun run() {
                         persen += 5
                         if (persen < 100) {
-                            injectStatus.text = "Injecting... $persen%"
+                            injectStatus.text = "Menyuntik... $persen%"
                             handler.postDelayed(this, 120)
                         } else {
                             injectStatus.text =
-                                "INJECT BERHASIL 100%\n\n" +
+                                "SUNTIK BERHASIL 100%\n\n" +
                                 "JANGAN TERLALU SERING PENCET TOMBOL " +
-                                "INJECT DISINI KARENA INI MEMBUAT FITUR " +
+                                "SUNTIK DISINI KARENA INI MEMBUAT FITUR " +
                                 "JADI BUG DAN BERMASALAH RESIKO FITUR " +
                                 "GA WORK"
                             sedangInject = false
@@ -541,7 +540,7 @@ class MainActivity : ComponentActivity() {
         })
         fiturBox.addView(injectStatus)
 
-        fiturBox.addView(bigButton("OVERLAY RZRW NOW",
+        fiturBox.addView(bigButton("TAMPILKAN RZRW",
             gradient(arrayOf("#EF4444", "#991B1B"), 18),
             "#FFFFFF").apply {
             setOnClickListener {
@@ -549,11 +548,11 @@ class MainActivity : ComponentActivity() {
                     startService(Intent(
                         this@MainActivity, OverlayService::class.java))
                     Toast.makeText(this@MainActivity,
-                        "Overlay aktif, tap tombol RZ",
+                        "Tampilan melayang aktif, ketuk foto RZ",
                         Toast.LENGTH_SHORT).show()
                 } else {
                     Toast.makeText(this@MainActivity,
-                        "Izinkan overlay dulu",
+                        "Izinkan tampilan melayang dulu",
                         Toast.LENGTH_SHORT).show()
                     startActivity(Intent(
                         Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -567,12 +566,12 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(4), dp(22), 0, dp(2))
             setShadowLayer(6f, 0f, 2f, Color.BLACK)
         })
-        fiturBox.addView(chipRow("Easy Enemy", "Fast Matching"))
-        fiturBox.addView(chipRow("Bot Team", "Tim Quite Pro"))
-        fiturBox.addView(chipRow("Anti Lag", "Anti Crash"))
-        fiturBox.addView(chipRow("Enemy Lag MS", "Inject 0-100%"))
+        fiturBox.addView(chipRow("Musuh Mudah", "Cari Lawan Cepat"))
+        fiturBox.addView(chipRow("Tim Bot", "Tim Cukup Pro"))
+        fiturBox.addView(chipRow("Anti Patah", "Anti Keluar Sendiri"))
+        fiturBox.addView(chipRow("Musuh Patah MS", "Suntik 0-100%"))
 
-        fiturBox.addView(bigButton("IZINKAN OVERLAY",
+        fiturBox.addView(bigButton("IZINKAN TAMPILAN MELAYANG",
             bgStroke("#F9FAFB", "#F9FAFB", 18), "#111827").apply {
             setOnClickListener {
                 if (!Settings.canDrawOverlays(this@MainActivity)) {
@@ -581,21 +580,21 @@ class MainActivity : ComponentActivity() {
                         Uri.parse("package:$packageName")))
                 } else {
                     Toast.makeText(this@MainActivity,
-                        "Izin overlay sudah aktif",
+                        "Izin tampilan melayang sudah aktif",
                         Toast.LENGTH_SHORT).show()
                 }
             }
         })
-        fiturBox.addView(bigButton("STOP OVERLAY",
+        fiturBox.addView(bigButton("MATIKAN TAMPILAN",
             bgStroke("#CC1F1F24", "#EF4444", 18), "#FFFFFF").apply {
             setOnClickListener {
                 stopService(Intent(
                     this@MainActivity, OverlayService::class.java))
                 Toast.makeText(this@MainActivity,
-                    "Overlay berhenti", Toast.LENGTH_SHORT).show()
+                    "Tampilan melayang berhenti", Toast.LENGTH_SHORT).show()
             }
         })
-        fiturBox.addView(bigButton("LOGIN MLBB",
+        fiturBox.addView(bigButton("MASUK MLBB",
             bgStroke("#CC1F1F24", "#6B7280", 18), "#FFFFFF").apply {
             setOnClickListener { openMlbb() }
         })
