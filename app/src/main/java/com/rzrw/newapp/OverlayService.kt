@@ -50,6 +50,8 @@ class OverlayService : Service() {
     private var tabVpn: TextView? = null
     private var projectBox: LinearLayout? = null
     private var loading = false
+    private var ukuranMenu = 1
+    private val ukuranButtons = mutableListOf<TextView>()
 
     private val featureState = mutableMapOf<String, Boolean>()
     private val inputFields = mutableMapOf<String, EditText>()
@@ -139,6 +141,7 @@ class OverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        ukuranMenu = prefs.getInt("ukuranMenu", 1)
         loadLast()
         showBubble()
         buildMenu()
@@ -193,6 +196,72 @@ class OverlayService : Service() {
         showBanner("${name.uppercase()} TERSIMPAN", true)
     }
 
+    private fun deleteProject(index: Int) {
+        val list = JSONArray(prefs.getString("projects", "[]"))
+        if (index < 0 || index >= list.length()) return
+        val nama = list.optJSONObject(index)
+            ?.optString("nama", "Proyek") ?: "Proyek"
+        list.remove(index)
+        prefs.edit().putString("projects", list.toString()).apply()
+        refreshProjects()
+        showBanner("${nama.uppercase()} DIHAPUS", false)
+    }
+
+    private fun menuLebar(): Int {
+        val layar = resources.displayMetrics
+        val target = when (ukuranMenu) {
+            0 -> dp(420)
+            2 -> dp(640)
+            else -> dp(520)
+        }
+        return minOf(target, (layar.widthPixels * 0.96).toInt())
+    }
+
+    private fun menuTinggi(): Int {
+        val layar = resources.displayMetrics
+        val target = when (ukuranMenu) {
+            0 -> dp(320)
+            2 -> dp(500)
+            else -> dp(400)
+        }
+        return minOf(target, (layar.heightPixels * 0.78).toInt())
+    }
+
+    private fun refreshUkuranButtons() {
+        ukuranButtons.forEachIndexed { i, btn ->
+            val aktif = i == ukuranMenu
+            btn.background = if (aktif)
+                gradient(arrayOf("#2563EB", "#1E40AF"), 12)
+            else bgStroke("#15151E", "#23232F", 12)
+            btn.setTextColor(Color.parseColor(
+                if (aktif) "#FFFFFF" else "#9CA3AF"))
+        }
+    }
+
+    private fun setUkuranMenu(value: Int) {
+        ukuranMenu = value
+        prefs.edit().putInt("ukuranMenu", value).apply()
+        refreshUkuranButtons()
+        val params = menuParams ?: return
+        val layar = resources.displayMetrics
+        params.width = menuLebar()
+        params.height = menuTinggi()
+        params.x = (layar.widthPixels - params.width) / 2
+        if (params.y + params.height > layar.heightPixels) {
+            params.y = maxOf(0, layar.heightPixels - params.height)
+        }
+        menu?.let {
+            try { wm.updateViewLayout(it, params) }
+            catch (e: Exception) { }
+        }
+        val nama = when (value) {
+            0 -> "KECIL"
+            2 -> "BESAR"
+            else -> "SEDANG"
+        }
+        showBanner("UKURAN MENU $nama", true)
+    }
+
     private fun setToggleUi(name: String, on: Boolean) {
         switches[name]?.isChecked = on
         stateLabels[name]?.apply {
@@ -208,9 +277,9 @@ class OverlayService : Service() {
         loading = true
         val fitur = obj.optJSONObject("fitur") ?: JSONObject()
         val semuaFitur = listOf(
-            "Musuh Mudah", "Cari Lawan Cepat", "Tim Bot", "Tim Cukup Pro",
-            "Anti Patah", "Anti Keluar Sendiri", "Musuh Patah (MS)",
-            "VPN Aktif", "Bypass"
+            "Easy Enemy", "Fast Search", "Bot Team", "Bug Server",
+            "Low Tier Enemy", "Bad Enemy Network",
+            "VPN Active", "Bypass"
         )
         semuaFitur.forEach { name ->
             val on = fitur.optBoolean(name, false)
@@ -599,7 +668,16 @@ class OverlayService : Service() {
             row.addView(text("MUAT", 11f, "#FFFFFF", true).apply {
                 background = gradient(arrayOf("#3B82F6", "#1D4ED8"), 99)
                 setPadding(dp(14), dp(8), dp(14), dp(8))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { rightMargin = dp(7) }
                 setOnClickListener { loadProject(obj) }
+            })
+            row.addView(text("HAPUS", 11f, "#F87171", true).apply {
+                background = bgStroke("#2A1218", "#5B1A22", 99)
+                setPadding(dp(14), dp(8), dp(14), dp(8))
+                setOnClickListener { deleteProject(i) }
             })
             box.addView(row)
         }
@@ -802,19 +880,16 @@ class OverlayService : Service() {
         val homeInner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        homeInner.addView(section("PERTANDINGAN"))
+        homeInner.addView(section("MATCH"))
         homeInner.addView(pair(
-            featureCard("MM", "Musuh Mudah"),
-            featureCard("CL", "Cari Lawan Cepat")))
+            featureCard("EE", "Easy Enemy"),
+            featureCard("FS", "Fast Search")))
         homeInner.addView(pair(
-            featureCard("TB", "Tim Bot"),
-            featureCard("TP", "Tim Cukup Pro")))
-        homeInner.addView(section("PERFORMA"))
+            featureCard("BT", "Bot Team"),
+            featureCard("BS", "Bug Server")))
         homeInner.addView(pair(
-            featureCard("AP", "Anti Patah"),
-            featureCard("AK", "Anti Keluar Sendiri")))
-        homeInner.addView(pair(
-            featureCard("MP", "Musuh Patah (MS)"), null))
+            featureCard("LT", "Low Tier Enemy"),
+            featureCard("BN", "Bad Enemy Network")))
         homeInner.addView(section("DATA"))
         homeInner.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -836,6 +911,29 @@ class OverlayService : Service() {
         val otherInner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
+        otherInner.addView(section("UKURAN MENU"))
+        ukuranButtons.clear()
+        otherInner.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            listOf("KECIL", "SEDANG", "BESAR")
+                .forEachIndexed { i, label ->
+                    val btn = text(label, 12f, "#9CA3AF", true).apply {
+                        gravity = Gravity.CENTER
+                        setPadding(0, dp(12), 0, dp(12))
+                        letterSpacing = 0.1f
+                        layoutParams = LinearLayout.LayoutParams(
+                            0,
+                            LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+                        ).apply {
+                            if (i < 2) rightMargin = dp(8)
+                        }
+                        setOnClickListener { setUkuranMenu(i) }
+                    }
+                    ukuranButtons.add(btn)
+                    addView(btn)
+                }
+        })
+        refreshUkuranButtons()
         otherInner.addView(section("TAMPILAN & PROYEK"))
         otherInner.addView(pair(
             simpleCard("FPS", "Tampilkan FPS", showFps) { checked ->
@@ -874,9 +972,9 @@ class OverlayService : Service() {
         }
         vpnInner.addView(section("VPN"))
         vpnInner.addView(pair(
-            simpleCard("VPN", "VPN Aktif",
-                featureState["VPN Aktif"] ?: false) { checked ->
-                featureState["VPN Aktif"] = checked
+            simpleCard("VPN", "VPN Active",
+                featureState["VPN Active"] ?: false) { checked ->
+                featureState["VPN Active"] = checked
                 if (checked) {
                     startActivity(Intent(this@OverlayService,
                         VpnPermissionActivity::class.java).apply {
@@ -987,8 +1085,8 @@ class OverlayService : Service() {
         })
 
         val layar = resources.displayMetrics
-        val lebar = minOf(dp(520), (layar.widthPixels * 0.94).toInt())
-        val tinggi = minOf(dp(400), (layar.heightPixels * 0.62).toInt())
+        val lebar = menuLebar()
+        val tinggi = menuTinggi()
         menuParams = WindowManager.LayoutParams(
             lebar, tinggi, overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
