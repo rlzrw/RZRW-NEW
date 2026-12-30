@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -14,15 +15,18 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.VideoView
 import androidx.activity.ComponentActivity
 
 class MainActivity : ComponentActivity() {
 
     private var statusText: TextView? = null
+    private var videoBg: VideoView? = null
     private val kunciBenar = "RZ-NEW-UPDATE-RZXC7714"
     private val linkSaluran =
         "https://whatsapp.com/channel/0029VbEEpqoDeOMyEi2SbJ2j"
@@ -55,10 +59,10 @@ class MainActivity : ComponentActivity() {
     private fun latar(): GradientDrawable = GradientDrawable(
         GradientDrawable.Orientation.TOP_BOTTOM,
         intArrayOf(
-            Color.parseColor("#0B0B10"),
-            Color.parseColor("#0E2417"),
-            Color.parseColor("#07130C"),
-            Color.parseColor("#0B0B10")
+            Color.parseColor("#050505"),
+            Color.parseColor("#1A1A1E"),
+            Color.parseColor("#2A0A0A"),
+            Color.parseColor("#050505")
         )
     )
 
@@ -72,18 +76,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun logo(size: Int): TextView =
-        text("RZ", 18f, "#0B0B10", true).apply {
+        text("RZ", 18f, "#FFFFFF", true).apply {
             gravity = Gravity.CENTER
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(
-                    Color.parseColor("#BBF7D0"),
-                    Color.parseColor("#22C55E"),
-                    Color.parseColor("#15803D")
+                    Color.parseColor("#4B5563"),
+                    Color.parseColor("#111827"),
+                    Color.parseColor("#DC2626")
                 )
             ).apply {
                 shape = GradientDrawable.OVAL
-                setStroke(dp(2), Color.parseColor("#FFFFFF"))
+                setStroke(dp(2), Color.parseColor("#D1D5DB"))
             }
             layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
         }
@@ -102,9 +106,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun chip(label: String): TextView =
-        text(label, 11f, "#A7F3C7", true).apply {
+        text(label, 11f, "#D1D5DB", true).apply {
             gravity = Gravity.CENTER
-            background = bgStroke("#12241A", "#1E3A28", 99)
+            background = bgStroke("#B31F1F24", "#4B5563", 99)
             setPadding(dp(6), dp(9), dp(6), dp(9))
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
@@ -128,6 +132,7 @@ class MainActivity : ComponentActivity() {
     private fun labelPilihan(s: String): TextView =
         text(s, 13f, "#FFFFFF", true).apply {
             setPadding(dp(4), dp(18), 0, 0)
+            setShadowLayer(6f, 0f, 2f, Color.BLACK)
         }
 
     private fun dropdown(
@@ -147,21 +152,21 @@ class MainActivity : ComponentActivity() {
         val kepala = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = bgStroke("#12241A", "#1E3A28", 16)
+            background = bgStroke("#CC1F1F24", "#6B7280", 16)
             setPadding(dp(16), dp(14), dp(16), dp(14))
         }
         val nilai = text(terpilih, 14f, "#FFFFFF", true).apply {
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        val panah = text("∨", 18f, "#22C55E", true)
+        val panah = text("∨", 18f, "#EF4444", true)
         kepala.addView(nilai)
         kepala.addView(panah)
         wadah.addView(kepala)
 
         val daftar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = bgStroke("#101018", "#1E3A28", 16)
+            background = bgStroke("#E6111116", "#4B5563", 16)
             setPadding(dp(8), dp(8), dp(8), dp(8))
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(
@@ -174,14 +179,14 @@ class MainActivity : ComponentActivity() {
             barisOpsi.forEach { b ->
                 val aktif = b.text.toString() == terpilih
                 b.background = if (aktif)
-                    gradient(arrayOf("#4ADE80", "#16A34A"), 12)
-                else bg("#101018", 12)
+                    gradient(arrayOf("#EF4444", "#991B1B"), 12)
+                else bg("#1F1F24", 12)
                 b.setTextColor(Color.parseColor(
-                    if (aktif) "#0B0B10" else "#A7F3C7"))
+                    if (aktif) "#FFFFFF" else "#D1D5DB"))
             }
         }
         opsi.forEach { o ->
-            val b = text(o, 14f, "#A7F3C7", true).apply {
+            val b = text(o, 14f, "#D1D5DB", true).apply {
                 setPadding(dp(14), dp(13), dp(14), dp(13))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -264,18 +269,24 @@ class MainActivity : ComponentActivity() {
             if (izin) "●  Izin aktif, siap dipakai"
             else "●  Izin belum aktif"
         statusText?.setTextColor(Color.parseColor(
-            if (izin) "#22C55E" else "#F59E0B"))
+            if (izin) "#FFFFFF" else "#F59E0B"))
     }
 
     override fun onResume() {
         super.onResume()
         refreshStatus()
+        videoBg?.let { if (!it.isPlaying) it.start() }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        videoBg?.pause()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.parseColor("#0B0B10")
-        window.navigationBarColor = Color.parseColor("#0B0B10")
+        window.statusBarColor = Color.parseColor("#050505")
+        window.navigationBarColor = Color.parseColor("#050505")
         val prefs = getSharedPreferences("rzrw", MODE_PRIVATE)
         if (prefs.getBoolean("sudah_login", false)) {
             showMain()
@@ -285,6 +296,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showLogin() {
+        videoBg = null
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -305,7 +317,7 @@ class MainActivity : ComponentActivity() {
             setPadding(0, dp(20), 0, 0)
         })
         root.addView(text(
-            "MASUKKAN KEY UNTUK LOGIN", 11f, "#22C55E", true).apply {
+            "MASUKKAN KEY UNTUK LOGIN", 11f, "#EF4444", true).apply {
             gravity = Gravity.CENTER
             letterSpacing = 0.22f
             setPadding(0, dp(6), 0, dp(28))
@@ -313,25 +325,25 @@ class MainActivity : ComponentActivity() {
 
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = bgStroke("#15151E", "#23232F", 22)
+            background = bgStroke("#15151A", "#374151", 22)
             setPadding(dp(18), dp(16), dp(18), dp(18))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
         }
-        card.addView(text("KEY", 11f, "#777784", true).apply {
+        card.addView(text("KEY", 11f, "#9CA3AF", true).apply {
             letterSpacing = 0.25f
         })
         val input = EditText(this).apply {
             hint = "RZ-XXXX-XXXX-XXXXXXXX"
-            setHintTextColor(Color.parseColor("#555560"))
+            setHintTextColor(Color.parseColor("#6B7280"))
             setTextColor(Color.parseColor("#FFFFFF"))
             textSize = 15f
             setTypeface(typeface, Typeface.BOLD)
             inputType = InputType.TYPE_CLASS_TEXT or
                 InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-            background = bgStroke("#0B0B10", "#2A2A38", 14)
+            background = bgStroke("#0A0A0C", "#4B5563", 14)
             setPadding(dp(16), dp(16), dp(16), dp(16))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -346,8 +358,8 @@ class MainActivity : ComponentActivity() {
         }
         card.addView(error)
         card.addView(bigButton("LOGIN",
-            gradient(arrayOf("#4ADE80", "#16A34A"), 16),
-            "#0B0B10").apply {
+            gradient(arrayOf("#EF4444", "#991B1B"), 16),
+            "#FFFFFF").apply {
             setOnClickListener {
                 val isi = input.text.toString().trim().uppercase()
                 if (isi == kunciBenar) {
@@ -363,18 +375,18 @@ class MainActivity : ComponentActivity() {
                     error.text = "Key salah, coba lagi"
                     error.visibility = View.VISIBLE
                     input.background =
-                        bgStroke("#0B0B10", "#F87171", 14)
+                        bgStroke("#0A0A0C", "#EF4444", 14)
                 }
             }
         })
         root.addView(card)
 
         root.addView(bigButton("SALURAN",
-            bgStroke("#15151E", "#23232F", 16), "#FFFFFF").apply {
+            bgStroke("#1F1F24", "#4B5563", 16), "#FFFFFF").apply {
             setOnClickListener { bukaLink(linkSaluran) }
         })
         root.addView(bigButton("GET KEY",
-            bgStroke("#12241A", "#1E3A28", 16), "#22C55E").apply {
+            bgStroke("#2A0A0A", "#7F1D1D", 16), "#FCA5A5").apply {
             setOnClickListener { bukaLink(linkSaluran) }
         })
 
@@ -383,7 +395,7 @@ class MainActivity : ComponentActivity() {
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         })
         root.addView(text(
-            "RZRW MOD (LOVE MLBB)", 11f, "#555560", true).apply {
+            "RZRW MOD (LOVE MLBB)", 11f, "#6B7280", true).apply {
             gravity = Gravity.CENTER
             letterSpacing = 0.25f
         })
@@ -395,7 +407,6 @@ class MainActivity : ComponentActivity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(34), dp(22), dp(26))
-            background = latar()
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -404,20 +415,22 @@ class MainActivity : ComponentActivity() {
         root.addView(logo(70))
         root.addView(text("RZRW MOD", 36f, "#FFFFFF", true).apply {
             setPadding(0, dp(18), 0, 0)
+            setShadowLayer(8f, 0f, 3f, Color.BLACK)
         })
         root.addView(text(
-            "LOVE MLBB  •  v4.0  •  NO ROOT", 12f, "#22C55E", true).apply {
+            "LOVE MLBB  •  v4.0  •  NO ROOT", 12f, "#FCA5A5", true).apply {
             letterSpacing = 0.22f
             setPadding(0, dp(5), 0, dp(22))
+            setShadowLayer(6f, 0f, 2f, Color.BLACK)
         })
 
         val statusCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = bgStroke("#15151E", "#23232F", 22)
+            background = bgStroke("#B315151A", "#4B5563", 22)
             setPadding(dp(18), dp(16), dp(18), dp(16))
         }
         statusCard.addView(text(
-            "STATUS OVERLAY", 11f, "#777784", true).apply {
+            "STATUS OVERLAY", 11f, "#9CA3AF", true).apply {
             letterSpacing = 0.2f
         })
         statusText = text("", 16f, "#F59E0B", true).apply {
@@ -426,7 +439,7 @@ class MainActivity : ComponentActivity() {
         statusCard.addView(statusText)
         statusCard.addView(text(
             "Tap tombol RZ buat buka / tutup menu, tahan buat geser",
-            12f, "#777784"
+            12f, "#D1D5DB"
         ).apply { setPadding(0, dp(5), 0, 0) })
         root.addView(statusCard)
 
@@ -449,9 +462,9 @@ class MainActivity : ComponentActivity() {
         val tombolServer = mutableListOf<TextView>()
         listOf("Original Server", "Advance Server")
             .forEachIndexed { i, nama ->
-                val b = text(nama, 13f, "#A7F3C7", true).apply {
+                val b = text(nama, 13f, "#D1D5DB", true).apply {
                     gravity = Gravity.CENTER
-                    background = bgStroke("#12241A", "#1E3A28", 16)
+                    background = bgStroke("#CC1F1F24", "#6B7280", 16)
                     setPadding(dp(6), dp(16), dp(6), dp(16))
                     layoutParams = LinearLayout.LayoutParams(
                         0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
@@ -462,10 +475,10 @@ class MainActivity : ComponentActivity() {
                             val aktif = t.text.toString() == nama
                             t.background = if (aktif)
                                 gradient(
-                                    arrayOf("#4ADE80", "#16A34A"), 16)
-                            else bgStroke("#12241A", "#1E3A28", 16)
+                                    arrayOf("#EF4444", "#991B1B"), 16)
+                            else bgStroke("#CC1F1F24", "#6B7280", 16)
                             t.setTextColor(Color.parseColor(
-                                if (aktif) "#0B0B10" else "#A7F3C7"))
+                                if (aktif) "#FFFFFF" else "#D1D5DB"))
                         }
                         fiturBox.visibility = View.VISIBLE
                         Toast.makeText(this@MainActivity,
@@ -490,10 +503,11 @@ class MainActivity : ComponentActivity() {
         fiturBox.addView(dropdown("player",
             listOf("1", "2", "3", "5"), "1"))
 
-        val injectStatus = text("", 13f, "#FACC15", true).apply {
+        val injectStatus = text("", 13f, "#FCA5A5", true).apply {
             gravity = Gravity.CENTER
             setPadding(dp(8), dp(14), dp(8), 0)
             visibility = View.GONE
+            setShadowLayer(6f, 0f, 2f, Color.BLACK)
         }
         var sedangInject = false
         fiturBox.addView(bigButton("INJECT NOW",
@@ -528,8 +542,8 @@ class MainActivity : ComponentActivity() {
         fiturBox.addView(injectStatus)
 
         fiturBox.addView(bigButton("OVERLAY RZRW NOW",
-            gradient(arrayOf("#4ADE80", "#16A34A"), 18),
-            "#0B0B10").apply {
+            gradient(arrayOf("#EF4444", "#991B1B"), 18),
+            "#FFFFFF").apply {
             setOnClickListener {
                 if (Settings.canDrawOverlays(this@MainActivity)) {
                     startService(Intent(
@@ -548,9 +562,10 @@ class MainActivity : ComponentActivity() {
             }
         })
 
-        fiturBox.addView(text("FITUR", 11f, "#777784", true).apply {
+        fiturBox.addView(text("FITUR", 11f, "#D1D5DB", true).apply {
             letterSpacing = 0.25f
             setPadding(dp(4), dp(22), 0, dp(2))
+            setShadowLayer(6f, 0f, 2f, Color.BLACK)
         })
         fiturBox.addView(chipRow("Easy Enemy", "Fast Matching"))
         fiturBox.addView(chipRow("Bot Team", "Tim Quite Pro"))
@@ -558,7 +573,7 @@ class MainActivity : ComponentActivity() {
         fiturBox.addView(chipRow("Enemy Lag MS", "Inject 0-100%"))
 
         fiturBox.addView(bigButton("IZINKAN OVERLAY",
-            bgStroke("#FFFFFF", "#FFFFFF", 18), "#0B0B10").apply {
+            bgStroke("#F9FAFB", "#F9FAFB", 18), "#111827").apply {
             setOnClickListener {
                 if (!Settings.canDrawOverlays(this@MainActivity)) {
                     startActivity(Intent(
@@ -572,7 +587,7 @@ class MainActivity : ComponentActivity() {
             }
         })
         fiturBox.addView(bigButton("STOP OVERLAY",
-            bgStroke("#3B1116", "#5B1A22", 18), "#FFFFFF").apply {
+            bgStroke("#CC1F1F24", "#EF4444", 18), "#FFFFFF").apply {
             setOnClickListener {
                 stopService(Intent(
                     this@MainActivity, OverlayService::class.java))
@@ -581,21 +596,55 @@ class MainActivity : ComponentActivity() {
             }
         })
         fiturBox.addView(bigButton("LOGIN MLBB",
-            bgStroke("#15151E", "#23232F", 18), "#FFFFFF").apply {
+            bgStroke("#CC1F1F24", "#6B7280", 18), "#FFFFFF").apply {
             setOnClickListener { openMlbb() }
         })
         root.addView(fiturBox)
 
         root.addView(text(
-            "RZRW MOD (LOVE MLBB)", 11f, "#555560", true).apply {
+            "RZRW MOD (LOVE MLBB)", 11f, "#D1D5DB", true).apply {
             gravity = Gravity.CENTER
             letterSpacing = 0.25f
             setPadding(0, dp(22), 0, 0)
+            setShadowLayer(6f, 0f, 2f, Color.BLACK)
         })
 
-        setContentView(ScrollView(this).apply {
-            background = latar()
+        val video = VideoView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            setVideoURI(Uri.parse(
+                "android.resource://$packageName/" +
+                    R.raw.video_tanpa_recordify))
+            setOnPreparedListener { mp ->
+                mp.isLooping = true
+                mp.setVolume(0f, 0f)
+                mp.setVideoScalingMode(
+                    MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
+                start()
+            }
+        }
+        videoBg = video
+        val gelap = View(this).apply {
+            setBackgroundColor(Color.parseColor("#66000000"))
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        val scroll = ScrollView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
             addView(root)
+        }
+        setContentView(FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            addView(video)
+            addView(gelap)
+            addView(scroll)
         })
         refreshStatus()
     }
