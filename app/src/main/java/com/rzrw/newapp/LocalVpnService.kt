@@ -16,12 +16,24 @@ class LocalVpnService : VpnService() {
             return START_NOT_STICKY
         }
         if (tun == null) {
-            tun = Builder()
+            val builder = Builder()
                 .setSession("RZRW VPN")
                 .addAddress("10.0.0.2", 32)
-                .addDnsServer("8.8.8.8")
                 .setMtu(1500)
-                .establish()
+                .setBlocking(false)
+            val bebas = listOf(
+                packageName,
+                "com.mobile.legends",
+                "mobile.legends.com",
+                "com.mobile.legends.usa",
+                "com.mobile.legends.india"
+            )
+            bebas.forEach { pkg ->
+                try {
+                    builder.addDisallowedApplication(pkg)
+                } catch (e: Exception) { }
+            }
+            tun = builder.establish()
         }
         return START_NOT_STICKY
     }
