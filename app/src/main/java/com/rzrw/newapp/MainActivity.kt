@@ -27,8 +27,6 @@ class MainActivity : ComponentActivity() {
     private val linkSaluran =
         "https://whatsapp.com/channel/0029VbEEpqoDeOMyEi2SbJ2j"
     private val handler = Handler(Looper.getMainLooper())
-    private val pilihanTombol =
-        mutableMapOf<String, MutableList<TextView>>()
 
     private fun dp(v: Int): Int =
         (v * resources.displayMetrics.density).toInt()
@@ -127,56 +125,89 @@ class MainActivity : ComponentActivity() {
             })
         }
 
-    private fun pilihanRow(
+    private fun labelPilihan(s: String): TextView =
+        text(s, 13f, "#FFFFFF", true).apply {
+            setPadding(dp(4), dp(18), 0, 0)
+        }
+
+    private fun dropdown(
         kunci: String, opsi: List<String>, bawaan: String
     ): LinearLayout {
         val prefs = getSharedPreferences("rzrw", MODE_PRIVATE)
-        val baris = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+        var terpilih = prefs.getString(kunci, bawaan) ?: bawaan
+        if (terpilih !in opsi) terpilih = bawaan
+
+        val wadah = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(8) }
         }
-        val tombol = pilihanTombol.getOrPut(kunci) {
-            mutableListOf()
+        val kepala = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = bgStroke("#12241A", "#1E3A28", 16)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
         }
+        val nilai = text(terpilih, 14f, "#FFFFFF", true).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val panah = text("∨", 18f, "#22C55E", true)
+        kepala.addView(nilai)
+        kepala.addView(panah)
+        wadah.addView(kepala)
+
+        val daftar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = bgStroke("#101018", "#1E3A28", 16)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) }
+        }
+        val barisOpsi = mutableListOf<TextView>()
         fun segarkan() {
-            val sekarang = prefs.getString(kunci, bawaan) ?: bawaan
-            tombol.forEach { b ->
-                val aktif = b.text.toString() == sekarang
+            barisOpsi.forEach { b ->
+                val aktif = b.text.toString() == terpilih
                 b.background = if (aktif)
-                    gradient(arrayOf("#4ADE80", "#16A34A"), 99)
-                else bgStroke("#12241A", "#1E3A28", 99)
+                    gradient(arrayOf("#4ADE80", "#16A34A"), 12)
+                else bg("#101018", 12)
                 b.setTextColor(Color.parseColor(
                     if (aktif) "#0B0B10" else "#A7F3C7"))
             }
         }
-        opsi.forEachIndexed { i, o ->
-            val b = text(o, 11f, "#A7F3C7", true).apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(4), dp(11), dp(4), dp(11))
+        opsi.forEach { o ->
+            val b = text(o, 14f, "#A7F3C7", true).apply {
+                setPadding(dp(14), dp(13), dp(14), dp(13))
                 layoutParams = LinearLayout.LayoutParams(
-                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-                ).apply {
-                    if (i < opsi.size - 1) rightMargin = dp(8)
-                }
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(4) }
                 setOnClickListener {
+                    terpilih = o
+                    nilai.text = o
                     prefs.edit().putString(kunci, o).apply()
                     segarkan()
+                    daftar.visibility = View.GONE
+                    panah.text = "∨"
                 }
             }
-            tombol.add(b)
-            baris.addView(b)
+            barisOpsi.add(b)
+            daftar.addView(b)
         }
         segarkan()
-        return baris
-    }
-
-    private fun labelPilihan(s: String): TextView =
-        text(s, 13f, "#FFFFFF", true).apply {
-            setPadding(dp(4), dp(18), 0, 0)
+        wadah.addView(daftar)
+        kepala.setOnClickListener {
+            val buka = daftar.visibility != View.VISIBLE
+            daftar.visibility = if (buka) View.VISIBLE else View.GONE
+            panah.text = if (buka) "∧" else "∨"
         }
+        return wadah
+    }
 
     private fun bukaLink(link: String) {
         try {
@@ -360,7 +391,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showMain() {
-        pilihanTombol.clear()
+        val prefs = getSharedPreferences("rzrw", MODE_PRIVATE)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(34), dp(22), dp(26))
@@ -399,18 +430,64 @@ class MainActivity : ComponentActivity() {
         ).apply { setPadding(0, dp(5), 0, 0) })
         root.addView(statusCard)
 
-        root.addView(labelPilihan("Mode :"))
-        root.addView(pilihanRow("mode",
+        root.addView(labelPilihan("Pilih Server :"))
+        val serverRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+        val fiturBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val tombolServer = mutableListOf<TextView>()
+        listOf("Original Server", "Advance Server")
+            .forEachIndexed { i, nama ->
+                val b = text(nama, 13f, "#A7F3C7", true).apply {
+                    gravity = Gravity.CENTER
+                    background = bgStroke("#12241A", "#1E3A28", 16)
+                    setPadding(dp(6), dp(16), dp(6), dp(16))
+                    layoutParams = LinearLayout.LayoutParams(
+                        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+                    ).apply { if (i == 0) rightMargin = dp(8) }
+                    setOnClickListener {
+                        prefs.edit().putString("server", nama).apply()
+                        tombolServer.forEach { t ->
+                            val aktif = t.text.toString() == nama
+                            t.background = if (aktif)
+                                gradient(
+                                    arrayOf("#4ADE80", "#16A34A"), 16)
+                            else bgStroke("#12241A", "#1E3A28", 16)
+                            t.setTextColor(Color.parseColor(
+                                if (aktif) "#0B0B10" else "#A7F3C7"))
+                        }
+                        fiturBox.visibility = View.VISIBLE
+                        Toast.makeText(this@MainActivity,
+                            "$nama dipilih", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                tombolServer.add(b)
+                serverRow.addView(b)
+            }
+        root.addView(serverRow)
+
+        fiturBox.addView(labelPilihan("Mode :"))
+        fiturBox.addView(dropdown("mode",
             listOf("Classic", "Rank"), "Classic"))
 
-        root.addView(labelPilihan("Rank :"))
-        root.addView(pilihanRow("rank",
-            listOf("Grandmaster", "Epic", "Legend"), "Grandmaster"))
-        root.addView(pilihanRow("rank",
-            listOf("Mythic", "Mythic Honor"), "Grandmaster"))
+        fiturBox.addView(labelPilihan("Rank :"))
+        fiturBox.addView(dropdown("rank",
+            listOf("Grandmaster", "Epic", "Legend",
+                "Mythic", "Mythic Honor"), "Grandmaster"))
 
-        root.addView(labelPilihan("Player :"))
-        root.addView(pilihanRow("player",
+        fiturBox.addView(labelPilihan("Player :"))
+        fiturBox.addView(dropdown("player",
             listOf("1", "2", "3", "5"), "1"))
 
         val injectStatus = text("", 13f, "#FACC15", true).apply {
@@ -419,7 +496,7 @@ class MainActivity : ComponentActivity() {
             visibility = View.GONE
         }
         var sedangInject = false
-        root.addView(bigButton("INJECT NOW",
+        fiturBox.addView(bigButton("INJECT NOW",
             gradient(arrayOf("#F87171", "#DC2626"), 18),
             "#FFFFFF").apply {
             setOnClickListener {
@@ -448,9 +525,9 @@ class MainActivity : ComponentActivity() {
                 handler.postDelayed(tugas, 120)
             }
         })
-        root.addView(injectStatus)
+        fiturBox.addView(injectStatus)
 
-        root.addView(bigButton("OVERLAY RZRW NOW",
+        fiturBox.addView(bigButton("OVERLAY RZRW NOW",
             gradient(arrayOf("#4ADE80", "#16A34A"), 18),
             "#0B0B10").apply {
             setOnClickListener {
@@ -471,16 +548,16 @@ class MainActivity : ComponentActivity() {
             }
         })
 
-        root.addView(text("FITUR", 11f, "#777784", true).apply {
+        fiturBox.addView(text("FITUR", 11f, "#777784", true).apply {
             letterSpacing = 0.25f
             setPadding(dp(4), dp(22), 0, dp(2))
         })
-        root.addView(chipRow("Easy Enemy", "Fast Matching"))
-        root.addView(chipRow("Bot Team", "Tim Quite Pro"))
-        root.addView(chipRow("Anti Lag", "Anti Crash"))
-        root.addView(chipRow("Enemy Lag MS", "Inject 0-100%"))
+        fiturBox.addView(chipRow("Easy Enemy", "Fast Matching"))
+        fiturBox.addView(chipRow("Bot Team", "Tim Quite Pro"))
+        fiturBox.addView(chipRow("Anti Lag", "Anti Crash"))
+        fiturBox.addView(chipRow("Enemy Lag MS", "Inject 0-100%"))
 
-        root.addView(bigButton("IZINKAN OVERLAY",
+        fiturBox.addView(bigButton("IZINKAN OVERLAY",
             bgStroke("#FFFFFF", "#FFFFFF", 18), "#0B0B10").apply {
             setOnClickListener {
                 if (!Settings.canDrawOverlays(this@MainActivity)) {
@@ -494,7 +571,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         })
-        root.addView(bigButton("STOP OVERLAY",
+        fiturBox.addView(bigButton("STOP OVERLAY",
             bgStroke("#3B1116", "#5B1A22", 18), "#FFFFFF").apply {
             setOnClickListener {
                 stopService(Intent(
@@ -503,10 +580,12 @@ class MainActivity : ComponentActivity() {
                     "Overlay berhenti", Toast.LENGTH_SHORT).show()
             }
         })
-        root.addView(bigButton("LOGIN MLBB",
+        fiturBox.addView(bigButton("LOGIN MLBB",
             bgStroke("#15151E", "#23232F", 18), "#FFFFFF").apply {
             setOnClickListener { openMlbb() }
         })
+        root.addView(fiturBox)
+
         root.addView(text(
             "RZRW MOD (LOVE MLBB)", 11f, "#555560", true).apply {
             gravity = Gravity.CENTER
