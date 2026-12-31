@@ -1,5 +1,6 @@
 package com.rzrw.newapp
 
+import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
@@ -143,7 +144,6 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("rzrw", MODE_PRIVATE)
         var terpilih = prefs.getString(kunci, bawaan) ?: bawaan
         if (terpilih !in opsi) terpilih = bawaan
-
         val wadah = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(
@@ -165,7 +165,6 @@ class MainActivity : ComponentActivity() {
         kepala.addView(nilai)
         kepala.addView(panah)
         wadah.addView(kepala)
-
         val daftar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = bgStroke("#E6111116", "#4B5563", 16)
@@ -227,20 +226,14 @@ class MainActivity : ComponentActivity() {
 
     private fun openMlbb() {
         val packages = listOf(
-            "com.mobile.legends",
-            "mobile.legends.com",
-            "com.mobile.legends.usa",
-            "com.mobile.legends.india"
+            "com.mobile.legends", "mobile.legends.com",
+            "com.mobile.legends.usa", "com.mobile.legends.india"
         )
         for (pkg in packages) {
             val launch = packageManager.getLaunchIntentForPackage(pkg)
-            if (launch != null) {
-                startActivity(launch)
-                return
-            }
+            if (launch != null) { startActivity(launch); return }
             val cari = Intent(Intent.ACTION_MAIN).apply {
-                addCategory(Intent.CATEGORY_LAUNCHER)
-                setPackage(pkg)
+                addCategory(Intent.CATEGORY_LAUNCHER); setPackage(pkg)
             }
             val hasil = packageManager.queryIntentActivities(cari, 0)
             if (hasil.isNotEmpty()) {
@@ -253,8 +246,7 @@ class MainActivity : ComponentActivity() {
                 return
             }
         }
-        Toast.makeText(this,
-            "MLBB tidak ketemu, buka Play Store",
+        Toast.makeText(this, "MLBB tidak ketemu, buka Play Store",
             Toast.LENGTH_SHORT).show()
         try {
             startActivity(Intent(Intent.ACTION_VIEW,
@@ -304,11 +296,8 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = Color.parseColor("#050505")
         window.navigationBarColor = Color.parseColor("#050505")
         val prefs = getSharedPreferences("rzrw", MODE_PRIVATE)
-        if (prefs.getBoolean("sudah_login", false)) {
-            showMain()
-        } else {
-            showLogin()
-        }
+        if (prefs.getBoolean("sudah_login", false)) showMain()
+        else showLogin()
     }
 
     private fun showLogin() {
@@ -320,8 +309,7 @@ class MainActivity : ComponentActivity() {
             background = latar()
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.MATCH_PARENT
-            )
+                LinearLayout.LayoutParams.MATCH_PARENT)
         }
         root.addView(View(this).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -329,24 +317,20 @@ class MainActivity : ComponentActivity() {
         })
         root.addView(logo(84))
         root.addView(text("RZRW MOD", 34f, "#FFFFFF", true).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(20), 0, 0)
+            gravity = Gravity.CENTER; setPadding(0, dp(20), 0, 0)
         })
-        root.addView(text(
-            "MASUKKAN KEY UNTUK MASUK", 11f, "#EF4444", true).apply {
-            gravity = Gravity.CENTER
-            letterSpacing = 0.22f
+        root.addView(text("MASUKKAN KEY UNTUK MASUK", 11f,
+            "#EF4444", true).apply {
+            gravity = Gravity.CENTER; letterSpacing = 0.22f
             setPadding(0, dp(6), 0, dp(28))
         })
-
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = bgStroke("#15151A", "#374151", 22)
             setPadding(dp(18), dp(16), dp(18), dp(18))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
+                LinearLayout.LayoutParams.WRAP_CONTENT)
         }
         card.addView(text("KEY", 11f, "#9CA3AF", true).apply {
             letterSpacing = 0.25f
@@ -368,8 +352,7 @@ class MainActivity : ComponentActivity() {
         }
         card.addView(input)
         val error = text("", 12f, "#F87171", true).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, 0)
+            gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0)
             visibility = View.GONE
         }
         card.addView(error)
@@ -390,13 +373,11 @@ class MainActivity : ComponentActivity() {
                 } else {
                     error.text = "Key salah, coba lagi"
                     error.visibility = View.VISIBLE
-                    input.background =
-                        bgStroke("#0A0A0C", "#EF4444", 14)
+                    input.background = bgStroke("#0A0A0C", "#EF4444", 14)
                 }
             }
         })
         root.addView(card)
-
         root.addView(bigButton("SALURAN",
             bgStroke("#1F1F24", "#4B5563", 16), "#FFFFFF").apply {
             setOnClickListener { bukaLink(linkSaluran) }
@@ -405,15 +386,13 @@ class MainActivity : ComponentActivity() {
             bgStroke("#2A0A0A", "#7F1D1D", 16), "#FCA5A5").apply {
             setOnClickListener { bukaLink(linkSaluran) }
         })
-
         root.addView(View(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         })
-        root.addView(text(
-            "RZRW MOD (LOVE MLBB)", 11f, "#6B7280", true).apply {
-            gravity = Gravity.CENTER
-            letterSpacing = 0.25f
+        root.addView(text("RZRW MOD (LOVE MLBB)", 11f,
+            "#6B7280", true).apply {
+            gravity = Gravity.CENTER; letterSpacing = 0.25f
         })
         setContentView(root)
     }
@@ -425,30 +404,25 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(22), dp(34), dp(22), dp(26))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
+                LinearLayout.LayoutParams.WRAP_CONTENT)
         }
         root.addView(logo(70))
         root.addView(text("RZRW MOD", 36f, "#FFFFFF", true).apply {
             setPadding(0, dp(18), 0, 0)
             setShadowLayer(8f, 0f, 3f, Color.BLACK)
         })
-        root.addView(text(
-            "LOVE MLBB  •  v4.0  •  TANPA ROOT", 12f, "#FCA5A5", true).apply {
-            letterSpacing = 0.22f
-            setPadding(0, dp(5), 0, dp(22))
+        root.addView(text("LOVE MLBB  •  v4.0  •  TANPA ROOT",
+            12f, "#FCA5A5", true).apply {
+            letterSpacing = 0.22f; setPadding(0, dp(5), 0, dp(22))
             setShadowLayer(6f, 0f, 2f, Color.BLACK)
         })
-
         val statusCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = bgStroke("#B315151A", "#4B5563", 22)
             setPadding(dp(18), dp(16), dp(18), dp(16))
         }
-        statusCard.addView(text(
-            "STATUS MELAYANG", 11f, "#9CA3AF", true).apply {
-            letterSpacing = 0.2f
-        })
+        statusCard.addView(text("STATUS MELAYANG", 11f,
+            "#9CA3AF", true).apply { letterSpacing = 0.2f })
         statusText = text("", 16f, "#F59E0B", true).apply {
             setPadding(0, dp(7), 0, 0)
         }
@@ -459,8 +433,7 @@ class MainActivity : ComponentActivity() {
         statusCard.addView(serverText)
         statusCard.addView(text(
             "Ketuk foto RZ buat buka / tutup menu, tahan buat geser",
-            12f, "#D1D5DB"
-        ).apply { setPadding(0, dp(5), 0, 0) })
+            12f, "#D1D5DB").apply { setPadding(0, dp(5), 0, 0) })
         root.addView(statusCard)
 
         root.addView(labelPilihan("Pilih Server :"))
@@ -476,8 +449,7 @@ class MainActivity : ComponentActivity() {
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
+                LinearLayout.LayoutParams.WRAP_CONTENT)
         }
         val tombolServer = mutableListOf<TextView>()
         listOf("Server Asli", "Server Uji Coba")
@@ -494,8 +466,7 @@ class MainActivity : ComponentActivity() {
                         tombolServer.forEach { t ->
                             val aktif = t.text.toString() == nama
                             t.background = if (aktif)
-                                gradient(
-                                    arrayOf("#EF4444", "#991B1B"), 16)
+                                gradient(arrayOf("#EF4444", "#991B1B"), 16)
                             else bgStroke("#CC1F1F24", "#6B7280", 16)
                             t.setTextColor(Color.parseColor(
                                 if (aktif) "#FFFFFF" else "#D1D5DB"))
@@ -505,20 +476,17 @@ class MainActivity : ComponentActivity() {
                             "$nama dipilih", Toast.LENGTH_SHORT).show()
                     }
                 }
-                tombolServer.add(b)
-                serverRow.addView(b)
+                tombolServer.add(b); serverRow.addView(b)
             }
         root.addView(serverRow)
 
         fiturBox.addView(labelPilihan("Mode :"))
         fiturBox.addView(dropdown("mode",
             listOf("Klasik", "Rank"), "Klasik"))
-
         fiturBox.addView(labelPilihan("Peringkat :"))
         fiturBox.addView(dropdown("rank",
             listOf("Grandmaster", "Epic", "Legend",
                 "Mythic", "Mythic Honor"), "Grandmaster"))
-
         fiturBox.addView(labelPilihan("Pemain :"))
         fiturBox.addView(dropdown("player",
             listOf("1", "2", "3", "5"), "1"))
@@ -560,14 +528,13 @@ class MainActivity : ComponentActivity() {
             }
         })
         fiturBox.addView(injectStatus)
-
         fiturBox.addView(bigButton("TAMPILKAN RZRW",
             gradient(arrayOf("#EF4444", "#991B1B"), 18),
             "#FFFFFF").apply {
             setOnClickListener {
                 if (Settings.canDrawOverlays(this@MainActivity)) {
-                    startService(Intent(
-                        this@MainActivity, OverlayService::class.java))
+                    startService(Intent(this@MainActivity,
+                        OverlayService::class.java))
                     Toast.makeText(this@MainActivity,
                         "Tampilan melayang aktif, ketuk foto RZ",
                         Toast.LENGTH_SHORT).show()
@@ -581,17 +548,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         })
-
         fiturBox.addView(text("FITUR", 11f, "#D1D5DB", true).apply {
-            letterSpacing = 0.25f
-            setPadding(dp(4), dp(22), 0, dp(2))
+            letterSpacing = 0.25f; setPadding(dp(4), dp(22), 0, dp(2))
             setShadowLayer(6f, 0f, 2f, Color.BLACK)
         })
         fiturBox.addView(chipRow("Musuh Mudah", "Cari Lawan Cepat"))
         fiturBox.addView(chipRow("Tim Bot", "Tim Cukup Pro"))
         fiturBox.addView(chipRow("Anti Patah", "Anti Keluar Sendiri"))
         fiturBox.addView(chipRow("Musuh Patah MS", "Suntik 0-100%"))
-
         fiturBox.addView(bigButton("IZINKAN TAMPILAN MELAYANG",
             bgStroke("#F9FAFB", "#F9FAFB", 18), "#111827").apply {
             setOnClickListener {
@@ -609,8 +573,8 @@ class MainActivity : ComponentActivity() {
         fiturBox.addView(bigButton("MATIKAN TAMPILAN",
             bgStroke("#CC1F1F24", "#EF4444", 18), "#FFFFFF").apply {
             setOnClickListener {
-                stopService(Intent(
-                    this@MainActivity, OverlayService::class.java))
+                stopService(Intent(this@MainActivity,
+                    OverlayService::class.java))
                 Toast.makeText(this@MainActivity,
                     "Tampilan melayang berhenti", Toast.LENGTH_SHORT).show()
             }
@@ -621,10 +585,48 @@ class MainActivity : ComponentActivity() {
         })
         root.addView(fiturBox)
 
-        root.addView(text(
-            "RZRW MOD (LOVE MLBB)", 11f, "#D1D5DB", true).apply {
-            gravity = Gravity.CENTER
-            letterSpacing = 0.25f
+        root.addView(bigButton("INFO UPDATE",
+            bgStroke("#CC1F1F24", "#6B7280", 18), "#FFFFFF").apply {
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Info Update v4.0")
+                    .setMessage(
+                        "Baru di versi ini:\n\n" +
+                        "• Animasi loading 0-100%\n" +
+                        "• Status Server Online / Offline\n" +
+                        "• Tombol Info Update\n" +
+                        "• Tombol Logout\n\n" +
+                        "Cek saluran buat info terbaru.")
+                    .setPositiveButton("OK", null)
+                    .setNeutralButton("SALURAN") { _, _ ->
+                        bukaLink(linkSaluran)
+                    }
+                    .show()
+            }
+        })
+        root.addView(bigButton("LOGOUT",
+            bgStroke("#2A0A0A", "#EF4444", 18), "#FCA5A5").apply {
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Logout?")
+                    .setMessage("Kamu bakal balik ke layar masukin key.")
+                    .setPositiveButton("LOGOUT") { _, _ ->
+                        prefs.edit().putBoolean("sudah_login", false)
+                            .apply()
+                        stopService(Intent(this@MainActivity,
+                            OverlayService::class.java))
+                        Toast.makeText(this@MainActivity,
+                            "Sudah logout", Toast.LENGTH_SHORT).show()
+                        showLogin()
+                    }
+                    .setNegativeButton("BATAL", null)
+                    .show()
+            }
+        })
+
+        root.addView(text("RZRW MOD (LOVE MLBB)", 11f,
+            "#D1D5DB", true).apply {
+            gravity = Gravity.CENTER; letterSpacing = 0.25f
             setPadding(0, dp(22), 0, 0)
             setShadowLayer(6f, 0f, 2f, Color.BLACK)
         })
@@ -632,14 +634,12 @@ class MainActivity : ComponentActivity() {
         val video = VideoView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
+                FrameLayout.LayoutParams.MATCH_PARENT)
             setVideoURI(Uri.parse(
                 "android.resource://$packageName/" +
                     R.raw.video_tanpa_recordify))
             setOnPreparedListener { mp ->
-                mp.isLooping = true
-                mp.setVolume(0f, 0f)
+                mp.isLooping = true; mp.setVolume(0f, 0f)
                 mp.setVideoScalingMode(
                     MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
                 start()
@@ -650,21 +650,17 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(Color.parseColor("#66000000"))
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
+                FrameLayout.LayoutParams.MATCH_PARENT)
         }
         val scroll = ScrollView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
+                FrameLayout.LayoutParams.MATCH_PARENT)
             addView(root)
         }
         setContentView(FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
-            addView(video)
-            addView(gelap)
-            addView(scroll)
+            addView(video); addView(gelap); addView(scroll)
         })
         refreshStatus()
     }
