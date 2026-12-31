@@ -6,9 +6,9 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.ProgressBar
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.ComponentActivity
 
-class LoadingActivity : AppCompatActivity() {
+class LoadingActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,7 +28,9 @@ class LoadingActivity : AppCompatActivity() {
                 if (progress < 100) {
                     handler.postDelayed(this, 30)
                 } else {
-                    startActivity(Intent(this@LoadingActivity, MainActivity::class.java))
+                    startActivity(
+                        Intent(this@LoadingActivity,
+                            MainActivity::class.java))
                     finish()
                 }
             }
