@@ -203,6 +203,8 @@ class OverlayService : Service() {
         val fitur = obj.optJSONObject("fitur") ?: JSONObject()
         listOf("Easy Enemy", "Fast Search", "Bot Team", "Bug Server",
             "Low Tier Enemy", "Bad Enemy Network",
+            "Noob Enemy", "Stable Ping", "Enemy High Ping",
+            "Smooth Gameplay", "No Delay Match", "No AFK Team",
             "VPN Active", "Bypass").forEach { name ->
             val on = fitur.optBoolean(name, false)
             featureState[name] = on; setToggleUi(name, on) }
@@ -610,6 +612,12 @@ class OverlayService : Service() {
             featureCard("BS", "Bug Server")))
         homeInner.addView(pair(featureCard("LT", "Low Tier Enemy"),
             featureCard("BN", "Bad Enemy Network")))
+        homeInner.addView(pair(featureCard("NE", "Noob Enemy"),
+            featureCard("ND", "No Delay Match")))
+        homeInner.addView(pair(featureCard("NA", "No AFK Team"),
+            featureCard("SP", "Stable Ping")))
+        homeInner.addView(pair(featureCard("EH", "Enemy High Ping"),
+            featureCard("SG", "Smooth Gameplay")))
         homeInner.addView(section("DATA"))
         homeInner.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
