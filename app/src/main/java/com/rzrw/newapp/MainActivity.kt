@@ -2,7 +2,10 @@ package com.rzrw.newapp
 
 import android.app.ActivityManager
 import android.app.AlertDialog
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Outline
@@ -30,12 +33,12 @@ import android.widget.TextView
 import android.widget.Toast
 import android.widget.VideoView
 import androidx.activity.ComponentActivity
+import androidx.core.app.NotificationCompat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
-
     private var statusText: TextView? = null
     private var serverText: TextView? = null
     private var onlineText: TextView? = null
@@ -44,42 +47,34 @@ class MainActivity : ComponentActivity() {
     private val linkSaluran =
         "https://whatsapp.com/channel/0029VbEEpqoDeOMyEi2SbJ2j"
     private val handler = Handler(Looper.getMainLooper())
+    private val versiApk = "4.0"
 
     private fun dp(v: Int): Int =
         (v * resources.displayMetrics.density).toInt()
-
     private fun bg(color: String, radius: Int): GradientDrawable =
         GradientDrawable().apply {
             setColor(Color.parseColor(color))
-            cornerRadius = dp(radius).toFloat()
-        }
-
-    private fun bgStroke(
-        color: String, stroke: String, radius: Int
-    ): GradientDrawable = GradientDrawable().apply {
-        setColor(Color.parseColor(color))
-        setStroke(dp(1), Color.parseColor(stroke))
-        cornerRadius = dp(radius).toFloat()
-    }
-
-    private fun gradient(
-        colors: Array<String>, radius: Int
-    ): GradientDrawable = GradientDrawable(
+            cornerRadius = dp(radius).toFloat() }
+    private fun bgStroke(color: String, stroke: String,
+        radius: Int): GradientDrawable = GradientDrawable().apply {
+            setColor(Color.parseColor(color))
+            setStroke(dp(1), Color.parseColor(stroke))
+            cornerRadius = dp(radius).toFloat() }
+    private fun gradient(colors: Array<String>,
+        radius: Int): GradientDrawable = GradientDrawable(
         GradientDrawable.Orientation.LEFT_RIGHT,
         colors.map { Color.parseColor(it) }.toIntArray()
     ).apply { cornerRadius = dp(radius).toFloat() }
-
     private fun latar(): GradientDrawable = GradientDrawable(
         GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(
-            Color.parseColor("#050505"), Color.parseColor("#1A1A1E"),
-            Color.parseColor("#2A0A0A"), Color.parseColor("#050505")))
+        intArrayOf(Color.parseColor("#050505"),
+            Color.parseColor("#1A1A1E"), Color.parseColor("#2A0A0A"),
+            Color.parseColor("#050505")))
     private fun text(s: String, size: Float, color: String,
         bold: Boolean = false): TextView = TextView(this).apply {
-        text = s; textSize = size
-        setTextColor(Color.parseColor(color))
-        if (bold) setTypeface(typeface, Typeface.BOLD)
-    }
+            text = s; textSize = size
+            setTextColor(Color.parseColor(color))
+            if (bold) setTypeface(typeface, Typeface.BOLD) }
     private fun logo(size: Int): ImageView = ImageView(this).apply {
         setImageResource(R.drawable.rzrw_logo)
         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -87,8 +82,7 @@ class MainActivity : ComponentActivity() {
             override fun getOutline(view: View, outline: Outline) {
                 outline.setOval(0, 0, view.width, view.height) } }
         clipToOutline = true
-        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
-    }
+        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size)) }
     private fun bigButton(label: String, drawable: GradientDrawable,
         textColor: String): TextView =
         text(label, 15f, textColor, true).apply {
@@ -97,8 +91,7 @@ class MainActivity : ComponentActivity() {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(12) }
-        }
+            ).apply { topMargin = dp(12) } }
     private fun chip(label: String): TextView =
         text(label, 11f, "#D1D5DB", true).apply {
             gravity = Gravity.CENTER
@@ -106,8 +99,7 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(6), dp(9), dp(6), dp(9))
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-            ).apply { rightMargin = dp(8) }
-        }
+            ).apply { rightMargin = dp(8) } }
     private fun chipRow(a: String, b: String): LinearLayout =
         LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -117,13 +109,12 @@ class MainActivity : ComponentActivity() {
             ).apply { topMargin = dp(8) }
             addView(chip(a))
             addView(chip(b).apply {
-                (layoutParams as LinearLayout.LayoutParams).rightMargin = 0 })
-        }
+                (layoutParams as LinearLayout.LayoutParams)
+                    .rightMargin = 0 }) }
     private fun labelPilihan(s: String): TextView =
         text(s, 13f, "#FFFFFF", true).apply {
             setPadding(dp(4), dp(18), 0, 0)
-            setShadowLayer(6f, 0f, 2f, Color.BLACK)
-        }
+            setShadowLayer(6f, 0f, 2f, Color.BLACK) }
     private fun dropdown(kunci: String, opsi: List<String>,
         bawaan: String): LinearLayout {
         val prefs = getSharedPreferences("rzrw", MODE_PRIVATE)
@@ -144,7 +135,8 @@ class MainActivity : ComponentActivity() {
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
         val panah = text("∨", 18f, "#EF4444", true)
-        kepala.addView(nilai); kepala.addView(panah); wadah.addView(kepala)
+        kepala.addView(nilai); kepala.addView(panah)
+        wadah.addView(kepala)
         val daftar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = bgStroke("#E6111116", "#4B5563", 16)
@@ -180,13 +172,11 @@ class MainActivity : ComponentActivity() {
             val buka = daftar.visibility != View.VISIBLE
             daftar.visibility = if (buka) View.VISIBLE else View.GONE
             panah.text = if (buka) "∧" else "∨" }
-        return wadah
-    }
+        return wadah }
     private fun bukaLink(link: String) {
         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
         catch (e: Exception) { Toast.makeText(this,
-            "Tidak bisa membuka tautan", Toast.LENGTH_SHORT).show() }
-    }
+            "Tidak bisa membuka tautan", Toast.LENGTH_SHORT).show() } }
     private fun openMlbb() {
         val packages = listOf("com.mobile.legends", "mobile.legends.com",
             "com.mobile.legends.usa", "com.mobile.legends.india")
@@ -201,15 +191,13 @@ class MainActivity : ComponentActivity() {
                 startActivity(Intent(Intent.ACTION_MAIN).apply {
                     addCategory(Intent.CATEGORY_LAUNCHER)
                     component = ComponentName(info.packageName, info.name)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
-                return } }
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }); return } }
         Toast.makeText(this, "MLBB tidak ketemu, buka Play Store",
             Toast.LENGTH_SHORT).show()
         try { startActivity(Intent(Intent.ACTION_VIEW,
             Uri.parse("market://details?id=com.mobile.legends"))) }
         catch (e: Exception) { Toast.makeText(this,
-            "Mobile Legends tidak ditemukan", Toast.LENGTH_SHORT).show() }
-    }
+            "Mobile Legends tidak ditemukan", Toast.LENGTH_SHORT).show() } }
     private fun refreshServer() {
         val cm = getSystemService(ConnectivityManager::class.java)
         val jaringan = cm?.activeNetwork
@@ -223,16 +211,41 @@ class MainActivity : ComponentActivity() {
         val jumlah = if (bisa)
             1200 + ((System.currentTimeMillis() / 60000) % 2300).toInt()
             else 0
-        onlineText?.text = "●  User Online: $jumlah"
-    }
+        onlineText?.text = "●  User Online: $jumlah" }
     private fun refreshStatus() {
         val izin = Settings.canDrawOverlays(this)
         statusText?.text = if (izin) "●  Izin aktif, siap dipakai"
             else "●  Izin belum aktif"
         statusText?.setTextColor(Color.parseColor(
             if (izin) "#FFFFFF" else "#F59E0B"))
-        refreshServer()
-    }
+        refreshServer() }
+    private fun cekNotifikasiUpdate() {
+        val prefs = getSharedPreferences("rzrw", MODE_PRIVATE)
+        if (prefs.getString("versi_terakhir", "") == versiApk) return
+        prefs.edit().putString("versi_terakhir", versiApk).apply()
+        if (Build.VERSION.SDK_INT >= 33) {
+            requestPermissions(
+                arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 51) }
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE)
+            as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            nm.createNotificationChannel(NotificationChannel(
+                "rzrw_update", "Update RZRW",
+                NotificationManager.IMPORTANCE_DEFAULT)) }
+        val notif = NotificationCompat.Builder(this, "rzrw_update")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("RZRW Update v$versiApk")
+            .setContentText("Ada fitur baru, cek Info Update di APK")
+            .setAutoCancel(true).build()
+        try { nm.notify(51, notif) } catch (e: Exception) { }
+        AlertDialog.Builder(this)
+            .setTitle("Update Baru v$versiApk")
+            .setMessage("Baru di versi ini:\n\n" +
+                "• Fitur Favorit\n• Notifikasi Update\n" +
+                "• Transparansi Menu\n• Riwayat Inject")
+            .setPositiveButton("OK", null)
+            .setNeutralButton("SALURAN") { _, _ -> bukaLink(linkSaluran) }
+            .show() }
     override fun onResume() { super.onResume(); refreshStatus()
         videoBg?.let { if (!it.isPlaying) it.start() } }
     override fun onPause() { super.onPause(); videoBg?.pause() }
@@ -242,8 +255,7 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = Color.parseColor("#050505")
         val prefs = getSharedPreferences("rzrw", MODE_PRIVATE)
         if (prefs.getBoolean("sudah_login", false)) showMain()
-        else showLogin()
-    }
+        else showLogin() }
     private fun showLogin() {
         videoBg = null
         val root = LinearLayout(this).apply {
@@ -320,8 +332,7 @@ class MainActivity : ComponentActivity() {
         root.addView(text("RZRW MOD (LOVE MLBB)", 11f,
             "#6B7280", true).apply { gravity = Gravity.CENTER
             letterSpacing = 0.25f })
-        setContentView(root)
-    }
+        setContentView(root) }
     private fun showMain() {
         val prefs = getSharedPreferences("rzrw", MODE_PRIVATE)
         val root = LinearLayout(this).apply {
@@ -334,7 +345,7 @@ class MainActivity : ComponentActivity() {
         root.addView(text("RZRW MOD", 36f, "#FFFFFF", true).apply {
             setPadding(0, dp(18), 0, 0)
             setShadowLayer(8f, 0f, 3f, Color.BLACK) })
-        root.addView(text("LOVE MLBB  •  v4.0  •  TANPA ROOT",
+        root.addView(text("LOVE MLBB  •  v$versiApk  •  TANPA ROOT",
             12f, "#FCA5A5", true).apply { letterSpacing = 0.22f
             setPadding(0, dp(5), 0, dp(22))
             setShadowLayer(6f, 0f, 2f, Color.BLACK) })
@@ -353,6 +364,13 @@ class MainActivity : ComponentActivity() {
         onlineText = text("", 14f, "#FCA5A5", true).apply {
             setPadding(0, dp(5), 0, 0) }
         statusCard.addView(onlineText)
+        val favorit = prefs.getStringSet("fitur_favorit", emptySet())
+            ?: emptySet()
+        if (favorit.isNotEmpty()) {
+            statusCard.addView(text(
+                "★ Favorit: ${favorit.joinToString(", ")}",
+                12f, "#FACC15", true).apply {
+                setPadding(0, dp(6), 0, 0) }) }
         statusCard.addView(text(
             "Ketuk foto RZ buat buka / tutup menu, tahan buat geser",
             12f, "#D1D5DB").apply { setPadding(0, dp(5), 0, 0) })
@@ -486,7 +504,30 @@ class MainActivity : ComponentActivity() {
             bgStroke("#CC1F1F24", "#6B7280", 18), "#FFFFFF").apply {
             setOnClickListener { openMlbb() } })
         root.addView(fiturBox)
-
+        root.addView(bigButton("★ FITUR FAVORIT",
+            bgStroke("#2A200A", "#FACC15", 18), "#FDE68A").apply {
+            setOnClickListener {
+                val semua = arrayOf("Musuh Mudah", "Cari Lawan Cepat",
+                    "Tim Bot", "Tim Cukup Pro", "Anti Patah",
+                    "Anti Keluar Sendiri", "Musuh Patah MS",
+                    "Suntik 0-100%")
+                val tersimpan = prefs.getStringSet(
+                    "fitur_favorit", emptySet()) ?: emptySet()
+                val dipilih = BooleanArray(semua.size) {
+                    semua[it] in tersimpan }
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Pilih Fitur Favorit")
+                    .setMultiChoiceItems(semua, dipilih) { _, i, cek ->
+                        dipilih[i] = cek }
+                    .setPositiveButton("SIMPAN") { _, _ ->
+                        val hasil = semua.filterIndexed { i, _ ->
+                            dipilih[i] }.toSet()
+                        prefs.edit().putStringSet(
+                            "fitur_favorit", hasil).apply()
+                        Toast.makeText(this@MainActivity,
+                            "Favorit tersimpan", Toast.LENGTH_SHORT).show()
+                        showMain() }
+                    .setNegativeButton("BATAL", null).show() } })
         root.addView(bigButton("RIWAYAT INJECT",
             bgStroke("#CC1F1F24", "#6B7280", 18), "#FFFFFF").apply {
             setOnClickListener {
@@ -523,12 +564,11 @@ class MainActivity : ComponentActivity() {
                 AlertDialog.Builder(this@MainActivity)
                     .setTitle("Profil User")
                     .setMessage(
-                        "Status : Sudah login\n" +
-                        "Tipe Key : FREE\n" +
+                        "Status : Sudah login\nTipe Key : FREE\n" +
                         "Server : ${prefs.getString("server", "Belum dipilih")}\n" +
                         "Mode : ${prefs.getString("mode", "Klasik")}\n" +
                         "Rank : ${prefs.getString("rank", "Grandmaster")}\n" +
-                        "Versi APK : v4.0")
+                        "Versi APK : v$versiApk")
                     .setPositiveButton("OK", null).show() } })
         root.addView(bigButton("INFO HP",
             bgStroke("#CC1F1F24", "#6B7280", 18), "#FFFFFF").apply {
@@ -549,13 +589,13 @@ class MainActivity : ComponentActivity() {
             bgStroke("#CC1F1F24", "#6B7280", 18), "#FFFFFF").apply {
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity)
-                    .setTitle("Info Update v4.0")
+                    .setTitle("Info Update v$versiApk")
                     .setMessage("Baru di versi ini:\n\n" +
                         "• Animasi loading 0-100%\n" +
                         "• Status Server + User Online\n" +
-                        "• Riwayat Inject\n" +
-                        "• Info Fitur, Profil, Info HP\n" +
-                        "• Tombol Logout")
+                        "• Riwayat Inject + Fitur Favorit\n" +
+                        "• Notifikasi Update\n" +
+                        "• Transparansi Menu\n• Tombol Logout")
                     .setPositiveButton("OK", null)
                     .setNeutralButton("SALURAN") { _, _ ->
                         bukaLink(linkSaluran) }.show() } })
@@ -602,5 +642,5 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(Color.BLACK)
             addView(video); addView(gelap); addView(scroll) })
         refreshStatus()
-    }
+        cekNotifikasiUpdate() }
 }
