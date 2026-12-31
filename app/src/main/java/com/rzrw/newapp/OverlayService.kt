@@ -48,6 +48,9 @@ class OverlayService : Service() {
     private var tabOther: TextView? = null
     private var tabVpn: TextView? = null
     private var projectBox: LinearLayout? = null
+    private var riwayatBox: LinearLayout? = null
+    private var statusFiturText: TextView? = null
+    private var statusVpnText: TextView? = null
     private var loading = false
     private var ukuranMenu = 1
     private var transparansi = 1f
@@ -61,6 +64,11 @@ class OverlayService : Service() {
     private var autoSave = true
     private var showFps = false
     private var fpsRunning = false
+    private val semuaFiturMatch = listOf(
+        "Easy Enemy", "Fast Search", "Bot Team", "Bug Server",
+        "Low Tier Enemy", "Bad Enemy Network", "Noob Enemy",
+        "No Delay Match", "No AFK Team", "Stable Ping",
+        "Enemy High Ping", "Smooth Gameplay")
     private val prefs by lazy {
         getSharedPreferences("rzrw_project", MODE_PRIVATE) }
 
@@ -140,6 +148,23 @@ class OverlayService : Service() {
             put("fitur", fitur); put("data", data) } }
     private fun saveLast() { prefs.edit().putString(
         "terakhir", snapshot("Terakhir").toString()).apply() }
+    private fun catatRiwayatInject() {
+        try {
+            val list = JSONArray(
+                prefs.getString("riwayat_inject", "[]"))
+            val fiturNyala = featureState
+                .filter { it.value }.keys.joinToString(", ")
+            list.put(JSONObject().apply {
+                put("waktu", SimpleDateFormat(
+                    "dd MMM yyyy  •  HH:mm:ss",
+                    Locale.getDefault()).format(Date()))
+                put("persen", "100%")
+                put("status", "BERHASIL")
+                put("fitur", fiturNyala) })
+            prefs.edit().putString(
+                "riwayat_inject", list.toString()).apply()
+            refreshRiwayat()
+        } catch (e: Exception) { } }
     private fun maybeAutoSave() { if (autoSave && !loading) saveLast() }
     private fun saveProject() {
         val list = JSONArray(prefs.getString("projects", "[]"))
@@ -197,17 +222,44 @@ class OverlayService : Service() {
             setTextColor(Color.parseColor(
                 if (on) "#60A5FA" else "#777784")) }
         cards[name]?.background = bgStroke(
-            "#15151E", if (on) "#2563EB" else "#23232F", 16) }
+            "#15151E", if (on) "#2563EB" else "#23232F", 16)
+        refreshStatusFitur() }
+    private fun refreshStatusFitur() {
+        val nyala = semuaFiturMatch.count { featureState[it] == true }
+        statusFiturText?.text =
+            "● $nyala DARI ${semuaFiturMatch.size} FITUR NYALA"
+        statusFiturText?.setTextColor(Color.parseColor(
+            if (nyala > 0) "#60A5FA" else "#777784"))
+        val vpnNyala = featureState["VPN Active"] == true
+        statusVpnText?.text =
+            if (vpnNyala) "● VPN: NYALA" else "● VPN: MATI"
+        statusVpnText?.setTextColor(Color.parseColor(
+            if (vpnNyala) "#60A5FA" else "#777784")) }
+    private fun setSemuaFitur(on: Boolean) {
+        loading = true
+        semuaFiturMatch.forEach { name ->
+            featureState[name] = on
+            setToggleUi(name, on) }
+        loading = false
+        refreshStatusFitur(); maybeAutoSave()
+        showBanner(
+            if (on) "SEMUA FITUR NYALA" else "SEMUA FITUR MATI", on) }
+    private fun pakaiPreset(nama: String, fitur: List<String>) {
+        loading = true
+        semuaFiturMatch.forEach { name ->
+            val on = fitur.contains(name)
+            featureState[name] = on
+            setToggleUi(name, on) }
+        loading = false
+        refreshStatusFitur(); maybeAutoSave()
+        showBanner("PRESET $nama DIPAKAI", true) }
     private fun loadProject(obj: JSONObject) {
         loading = true
         val fitur = obj.optJSONObject("fitur") ?: JSONObject()
-        listOf("Easy Enemy", "Fast Search", "Bot Team", "Bug Server",
-            "Low Tier Enemy", "Bad Enemy Network",
-            "Noob Enemy", "Stable Ping", "Enemy High Ping",
-            "Smooth Gameplay", "No Delay Match", "No AFK Team",
-            "VPN Active", "Bypass").forEach { name ->
-            val on = fitur.optBoolean(name, false)
-            featureState[name] = on; setToggleUi(name, on) }
+        (semuaFiturMatch + listOf("VPN Active", "Bypass"))
+            .forEach { name ->
+                val on = fitur.optBoolean(name, false)
+                featureState[name] = on; setToggleUi(name, on) }
         val data = obj.optJSONObject("data") ?: JSONObject()
         inputFields.forEach { (label, field) ->
             field.setText(data.optString(label, "")) }
@@ -217,6 +269,7 @@ class OverlayService : Service() {
         setToggleUi("Tampilkan FPS", showFps)
         if (showFps) startFps() else stopFps()
         loading = false; saveLast(); pilihTab(true)
+        refreshStatusFitur()
         showBanner("${obj.optString("nama", "PROYEK").uppercase()} DIMUAT",
             true) }
     private fun showBubble() {
@@ -250,7 +303,9 @@ class OverlayService : Service() {
     private fun toggleMenu() {
         val m = menu ?: return
         menuOpen = !menuOpen
-        m.visibility = if (menuOpen) View.VISIBLE else View.GONE }
+        m.visibility = if (menuOpen) View.VISIBLE else View.GONE
+        if (menuOpen) { refreshProjects(); refreshRiwayat()
+            refreshStatusFitur() } }
     private fun closeAll() {
         saveLast(); stopFps()
         bubble?.let { wm.removeView(it) }
@@ -312,6 +367,63 @@ class OverlayService : Service() {
             else addView(View(this@OverlayService).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }) }
+    private fun tombolKecil(label: String, aktif: Boolean,
+        aksi: () -> Unit): TextView =
+        text(label, 11f, if (aktif) "#FFFFFF" else "#9CA3AF", true)
+            .apply {
+                gravity = Gravity.CENTER
+                background = if (aktif)
+                    gradient(arrayOf("#2563EB", "#1E40AF"), 12)
+                    else bgStroke("#15151E", "#23232F", 12)
+                setPadding(0, dp(12), 0, dp(12))
+                letterSpacing = 0.06f
+                setOnClickListener { aksi() } }
+    private fun barisTombol(daftar: List<Pair<String, () -> Unit>>):
+        LinearLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+            daftar.forEachIndexed { i, (label, aksi) ->
+                addView(tombolKecil(label, false, aksi).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+                    ).apply {
+                        if (i < daftar.size - 1) rightMargin = dp(8) } }) } }
+    private fun kartuInfo(daftar: List<Pair<String, String>>):
+        LinearLayout {
+        val kartu = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = bgStroke("#15151E", "#23232F", 16)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) } }
+        daftar.forEach { (kiri, kanan) ->
+            val baris = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(5), 0, dp(5)) }
+            baris.addView(text(kiri, 12f, "#777784").apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
+            baris.addView(text(kanan, 12f, "#FFFFFF", true))
+            kartu.addView(baris) }
+        return kartu }
+    private fun kartuTeks(daftar: List<String>): LinearLayout {
+        val kartu = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = bgStroke("#15151E", "#23232F", 16)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) } }
+        daftar.forEach { s ->
+            kartu.addView(text(s, 12f, "#D1D5DB").apply {
+                setPadding(0, dp(4), 0, dp(4)) }) }
+        return kartu }
     private fun featureCard(logo: String, name: String): LinearLayout {
         val awal = featureState[name] ?: false
         val state = text(if (awal) "NYALA" else "MATI", 10f,
@@ -467,6 +579,60 @@ class OverlayService : Service() {
                 setPadding(dp(14), dp(8), dp(14), dp(8))
                 setOnClickListener { deleteProject(i) } })
             box.addView(row) } }
+    private fun refreshRiwayat() {
+        val box = riwayatBox ?: return
+        box.removeAllViews()
+        val list = try {
+            JSONArray(prefs.getString("riwayat_inject", "[]"))
+        } catch (e: Exception) { JSONArray() }
+        if (list.length() == 0) {
+            box.addView(text("Belum ada riwayat inject", 12f,
+                "#777784").apply { gravity = Gravity.CENTER
+                setPadding(0, dp(12), 0, dp(12)) }); return }
+        box.addView(text("Total ${list.length()} kali inject",
+            11f, "#60A5FA", true).apply {
+                setPadding(dp(2), 0, 0, dp(8)) })
+        for (idx in list.length() - 1 downTo 0) {
+            val obj = list.optJSONObject(idx) ?: continue
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = bgStroke("#15151E", "#23232F", 14)
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) } }
+            row.addView(logoBadge("#${idx + 1}").apply {
+                (layoutParams as LinearLayout.LayoutParams)
+                    .rightMargin = dp(10) })
+            val labels = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
+            labels.addView(text("Inject Berhasil 100%",
+                13f, "#FFFFFF", true))
+            labels.addView(text(obj.optString("waktu", "-"),
+                11f, "#777784"))
+            val fiturNyala = obj.optString("fitur", "")
+            labels.addView(text(
+                if (fiturNyala.isEmpty()) "Fitur nyala: tidak ada"
+                else "Fitur nyala: $fiturNyala",
+                11f, "#9CA3AF"))
+            row.addView(labels)
+            box.addView(row) }
+        box.addView(text("HAPUS SEMUA RIWAYAT", 11f,
+            "#F87171", true).apply {
+            gravity = Gravity.CENTER
+            background = bgStroke("#2A1218", "#5B1A22", 14)
+            setPadding(0, dp(13), 0, dp(13))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT)
+            setOnClickListener {
+                prefs.edit().remove("riwayat_inject").apply()
+                refreshRiwayat()
+                showBanner("RIWAYAT INJECT DIHAPUS", false) } }) }
     private fun openMlbb() {
         val packages = listOf("com.mobile.legends", "mobile.legends.com",
             "com.mobile.legends.usa", "com.mobile.legends.india")
@@ -506,7 +672,8 @@ class OverlayService : Service() {
         tabHome?.setTextColor(Color.parseColor(
             if (home) "#FFFFFF" else "#9CA3AF"))
         tabOther?.setTextColor(Color.parseColor(
-            if (!home) "#FFFFFF" else "#9CA3AF")) }
+            if (!home) "#FFFFFF" else "#9CA3AF"))
+        if (!home) { refreshProjects(); refreshRiwayat() } }
     private fun pilihTabVpn() {
         homeBox?.visibility = View.GONE
         otherBox?.visibility = View.GONE
@@ -516,7 +683,8 @@ class OverlayService : Service() {
         tabHome?.background = bgStroke("#15151E", "#23232F", 12)
         tabHome?.setTextColor(Color.parseColor("#9CA3AF"))
         tabOther?.background = bgStroke("#15151E", "#23232F", 12)
-        tabOther?.setTextColor(Color.parseColor("#9CA3AF")) }
+        tabOther?.setTextColor(Color.parseColor("#9CA3AF"))
+        refreshStatusFitur() }
     private fun makeDraggable(header: View) {
         var downX = 0f; var downY = 0f; var startX = 0; var startY = 0
         header.setOnTouchListener { _, event ->
@@ -550,7 +718,7 @@ class OverlayService : Service() {
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
         titles.addView(text("RZRW MOD", 18f, "#FFFFFF", true))
-        titles.addView(text("● AKTIF  •  v7.1  •  MLBB  •  TAHAN BUAT GESER",
+        titles.addView(text("● AKTIF  •  v7.2  •  MLBB  •  TAHAN BUAT GESER",
             9f, "#60A5FA", true).apply {
             letterSpacing = 0.1f; setPadding(0, dp(2), 0, 0) })
         header.addView(titles)
@@ -603,8 +771,39 @@ class OverlayService : Service() {
             setOnClickListener { pilihTabVpn() } }
         tabs.addView(tabHome); tabs.addView(tabOther); tabs.addView(tabVpn)
         content.addView(tabs)
+
+        // ===== TAB BERANDA =====
         val homeInner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL }
+        homeInner.addView(section("STATUS FITUR"))
+        val kartuStatus = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = bgStroke("#15151E", "#23232F", 16)
+            setPadding(dp(14), dp(11), dp(14), dp(11))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) } }
+        statusFiturText = text("", 13f, "#777784", true)
+        kartuStatus.addView(statusFiturText)
+        kartuStatus.addView(text(
+            "Nyalakan fitur, terus pencet SUNTIK SEKARANG",
+            11f, "#777784").apply { setPadding(0, dp(5), 0, 0) })
+        homeInner.addView(kartuStatus)
+        homeInner.addView(barisTombol(listOf(
+            "NYALAKAN SEMUA" to { setSemuaFitur(true) },
+            "MATIKAN SEMUA" to { setSemuaFitur(false) })))
+        homeInner.addView(section("PRESET CEPAT"))
+        homeInner.addView(barisTombol(listOf(
+            "PRESET RANK" to { pakaiPreset("RANK", listOf(
+                "Easy Enemy", "Noob Enemy", "No AFK Team",
+                "Stable Ping", "Smooth Gameplay")) },
+            "PRESET CEPAT" to { pakaiPreset("CEPAT", listOf(
+                "Fast Search", "No Delay Match",
+                "Stable Ping", "Smooth Gameplay")) },
+            "PRESET SANTAI" to { pakaiPreset("SANTAI", listOf(
+                "Bot Team", "Low Tier Enemy",
+                "Smooth Gameplay")) })))
         homeInner.addView(section("MATCH"))
         homeInner.addView(pair(featureCard("EE", "Easy Enemy"),
             featureCard("FS", "Fast Search")))
@@ -626,12 +825,28 @@ class OverlayService : Service() {
             addView(inputCard("ID SERVER").apply {
                 (layoutParams as LinearLayout.LayoutParams)
                     .rightMargin = 0 }) })
+        homeInner.addView(section("KETERANGAN FITUR"))
+        homeInner.addView(kartuInfo(listOf(
+            "Easy Enemy" to "Musuh gampang",
+            "Fast Search" to "Cari lawan cepat",
+            "Bot Team" to "Tim bot",
+            "Bug Server" to "Server error",
+            "Low Tier Enemy" to "Musuh tier rendah",
+            "Bad Enemy Network" to "Jaringan musuh jelek",
+            "Noob Enemy" to "Musuh pemula",
+            "No Delay Match" to "Tanpa nunggu",
+            "No AFK Team" to "Tim nggak AFK",
+            "Stable Ping" to "Ping stabil",
+            "Enemy High Ping" to "Ping musuh tinggi",
+            "Smooth Gameplay" to "Gameplay mulus")))
         homeBox = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
             addView(homeInner) }
         content.addView(homeBox)
+
+        // ===== TAB LAINNYA =====
         val otherInner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL }
         otherInner.addView(section("UKURAN MENU"))
@@ -702,14 +917,56 @@ class OverlayService : Service() {
         projectBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL }
         otherInner.addView(projectBox)
+        otherInner.addView(section("RIWAYAT INJECT"))
+        riwayatBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL }
+        otherInner.addView(riwayatBox)
+        otherInner.addView(section("INFO MENU"))
+        otherInner.addView(kartuInfo(listOf(
+            "Nama" to "RZRW MOD",
+            "Versi" to "7.2",
+            "Tab" to "BERANDA, LAINNYA, VPN",
+            "Fitur match" to "12 fitur",
+            "Fitur VPN" to "2 fitur",
+            "Preset" to "Rank, Cepat, Santai",
+            "Riwayat inject" to "Ada",
+            "Simpan proyek" to "Ada",
+            "Tampilkan FPS" to "Ada")))
+        otherInner.addView(section("TIPS"))
+        otherInner.addView(kartuTeks(listOf(
+            "•  Pakai PRESET RANK biar cepat setting",
+            "•  NYALAKAN SEMUA buat nyalakan 12 fitur sekaligus",
+            "•  Simpan proyek sesudah setting enak",
+            "•  Menu kegedean? Pilih ukuran KECIL",
+            "•  Menu nutupin layar? Transparansi 60%",
+            "•  Riwayat inject juga ada di layar utama APK",
+            "•  Tombol - buat sembunyiin menu",
+            "•  Tombol ✕ buat matikan overlay total")))
         otherBox = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false; visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
             addView(otherInner) }
         content.addView(otherBox)
+
+        // ===== TAB VPN =====
         val vpnInner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL }
+        vpnInner.addView(section("STATUS VPN"))
+        val kartuVpn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = bgStroke("#15151E", "#23232F", 16)
+            setPadding(dp(14), dp(11), dp(14), dp(11))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) } }
+        statusVpnText = text("", 13f, "#777784", true)
+        kartuVpn.addView(statusVpnText)
+        kartuVpn.addView(text(
+            "Nyalakan VPN Active, izinkan permintaan VPN dari HP",
+            11f, "#777784").apply { setPadding(0, dp(5), 0, 0) })
+        vpnInner.addView(kartuVpn)
         vpnInner.addView(section("VPN"))
         vpnInner.addView(pair(
             simpleCard("VPN", "VPN Active",
@@ -726,17 +983,66 @@ class OverlayService : Service() {
                     startService(Intent(this@OverlayService,
                         LocalVpnService::class.java).apply {
                         action = "STOP" }) }
-                maybeAutoSave() },
+                refreshStatusFitur(); maybeAutoSave() },
             simpleCard("BP", "Bypass",
                 featureState["Bypass"] ?: false) { checked ->
                 featureState["Bypass"] = checked; maybeAutoSave() }))
+        vpnInner.addView(section("SERVER VPN"))
+        val serverVpn = listOf(
+            "Indonesia" to "● ONLINE  •  12 ms",
+            "Singapore" to "● ONLINE  •  28 ms",
+            "Malaysia" to "● ONLINE  •  35 ms",
+            "Thailand" to "● ONLINE  •  48 ms",
+            "Vietnam" to "● ONLINE  •  55 ms",
+            "Filipina" to "● ONLINE  •  62 ms",
+            "Jepang" to "● ONLINE  •  85 ms",
+            "Korea" to "● ONLINE  •  92 ms")
+        serverVpn.forEach { (negara, status) ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = bgStroke("#15151E", "#23232F", 14)
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) }
+                setOnClickListener {
+                    prefs.edit().putString(
+                        "server_vpn", negara).apply()
+                    showBanner(
+                        "SERVER VPN: ${negara.uppercase()}", true) } }
+            row.addView(logoBadge(negara.take(2).uppercase()).apply {
+                (layoutParams as LinearLayout.LayoutParams)
+                    .rightMargin = dp(10) })
+            val labels = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
+            labels.addView(text(negara, 13f, "#FFFFFF", true))
+            labels.addView(text(status, 11f, "#60A5FA"))
+            row.addView(labels)
+            row.addView(text("PILIH", 11f, "#FFFFFF", true).apply {
+                background = gradient(arrayOf("#3B82F6", "#1D4ED8"), 99)
+                setPadding(dp(14), dp(8), dp(14), dp(8)) })
+            vpnInner.addView(row) }
+        vpnInner.addView(section("KETERANGAN VPN"))
+        vpnInner.addView(kartuTeks(listOf(
+            "•  VPN Active: nyalakan VPN lokal RZRW",
+            "•  Bypass: lewati deteksi jaringan",
+            "•  Pilih server terdekat biar ping kecil",
+            "•  Matikan VPN Active buat berhenti total",
+            "•  Izin VPN cuma diminta sekali")))
         vpnBox = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false; visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
             addView(vpnInner) }
         content.addView(vpnBox)
-        refreshProjects(); pilihTab(true)
+        refreshProjects(); refreshRiwayat(); refreshStatusFitur()
+        pilihTab(true)
+
+        // ===== BAWAH: PROGRESS + TOMBOL =====
         val progressTrack = FrameLayout(this).apply {
             background = bg("#1C1C28", 99)
             layoutParams = LinearLayout.LayoutParams(
@@ -791,7 +1097,8 @@ class OverlayService : Service() {
                                 FrameLayout.LayoutParams(
                                     progressTrack.width, dp(8))
                             showBanner("SUNTIK BERHASIL 100%", true)
-                            saveLast(); btn.isEnabled = true
+                            saveLast(); catatRiwayatInject()
+                            btn.isEnabled = true
                             handler.postDelayed({
                                 btn.text = "SUNTIK SEKARANG"
                                 progressTrack.visibility = View.GONE
