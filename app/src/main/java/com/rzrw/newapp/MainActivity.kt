@@ -11,9 +11,11 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewOutlineProvider
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -35,11 +37,16 @@ class MainActivity : ComponentActivity() {
     private lateinit var jamText: TextView
     private lateinit var isiUtama: LinearLayout
     private lateinit var riwayatBox: LinearLayout
+    private lateinit var statusKeyText: TextView
+    private lateinit var statusServerText: TextView
+    private lateinit var inputKey: EditText
+    private val serverButtons = mutableListOf<TextView>()
     private var overlayNyala = false
     private var videoView: VideoView? = null
     private val handler = Handler(Looper.getMainLooper())
     private val prefs by lazy {
         getSharedPreferences("rzrw_project", MODE_PRIVATE) }
+    private val keyBenar = "RZRW-FREE-XCMOD-1234"
 
     private fun dp(v: Int): Int =
         (v * resources.displayMetrics.density).toInt()
@@ -103,6 +110,10 @@ class MainActivity : ComponentActivity() {
             layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)) }
     private fun toast(s: String) {
         Toast.makeText(this, s, Toast.LENGTH_SHORT).show() }
+    private fun keyAktif(): Boolean =
+        prefs.getBoolean("key_aktif", false)
+    private fun serverPilihan(): String =
+        prefs.getString("server_pilihan", "ORIGINAL") ?: "ORIGINAL"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -113,6 +124,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         try { perbaruiStatus() } catch (e: Exception) { }
         try { refreshRiwayat() } catch (e: Exception) { }
+        try { refreshKeyServer() } catch (e: Exception) { }
         try { videoView?.start() } catch (e: Exception) { }
     }
     override fun onPause() {
@@ -140,14 +152,65 @@ class MainActivity : ComponentActivity() {
         handler.post(jalan)
     }
 
-    // ===== RIWAYAT INJECT =====
+    // ===== SISTEM KEY & PILIH SERVER =====
+    private fun refreshKeyServer() {
+        if (::statusKeyText.isInitialized) {
+            if (keyAktif()) {
+                statusKeyText.text = "● KEY: AKTIF"
+                statusKeyText.setTextColor(
+                    Color.parseColor("#60A5FA"))
+            } else {
+                statusKeyText.text = "● KEY: BELUM AKTIF"
+                statusKeyText.setTextColor(
+                    Color.parseColor("#F59E0B"))
+            }
+        }
+        if (::statusServerText.isInitialized) {
+            statusServerText.text =
+                "● SERVER: ${serverPilihan()} SERVER"
+            statusServerText.setTextColor(
+                Color.parseColor("#60A5FA"))
+        }
+        serverButtons.forEachIndexed { i, btn ->
+            val nama = if (i == 0) "ORIGINAL" else "ADVANCE"
+            val aktif = serverPilihan() == nama
+            btn.background = if (aktif)
+                gradient(arrayOf("#2563EB", "#1E40AF"), 14)
+                else bgStroke("#15151E", "#23232F", 14)
+            btn.setTextColor(Color.parseColor(
+                if (aktif) "#FFFFFF" else "#9CA3AF")) }
+        perbaruiStatus()
+    }
+
+    private fun aktifkanKey() {
+        val isi = inputKey.text.toString().trim()
+        if (isi.isEmpty()) {
+            toast("ISI KEY DULU")
+            return
+        }
+        if (isi == keyBenar) {
+            prefs.edit().putBoolean("key_aktif", true).apply()
+            refreshKeyServer()
+            toast("KEY AKTIF, SELAMAT DATANG")
+        } else {
+            prefs.edit().putBoolean("key_aktif", false).apply()
+            refreshKeyServer()
+            toast("KEY SALAH")
+        }
+    }
+
+    private fun pilihServer(nama: String) {
+        prefs.edit().putString("server_pilihan", nama).apply()
+        refreshKeyServer()
+        toast("SERVER: $nama SERVER")
+    }
+
     private fun refreshRiwayat() {
         if (!::riwayatBox.isInitialized) return
         riwayatBox.removeAllViews()
         val list = try {
             JSONArray(prefs.getString("riwayat_inject", "[]"))
         } catch (e: Exception) { JSONArray() }
-
         if (list.length() == 0) {
             val kosong = kartu()
             kosong.addView(teksTengah("Belum ada riwayat inject",
@@ -159,20 +222,16 @@ class MainActivity : ComponentActivity() {
             riwayatBox.addView(kosong)
             return
         }
-
         riwayatBox.addView(teks(
             "Total ${list.length()} kali inject",
             11f, "#60A5FA", true).apply {
                 setPadding(dp(2), 0, 0, dp(8)) })
-
-        // Terbaru di atas
         for (idx in list.length() - 1 downTo 0) {
             val obj = list.optJSONObject(idx) ?: continue
             val nomor = idx + 1
             val kartuRiwayat = kartu().apply {
                 (layoutParams as LinearLayout.LayoutParams)
                     .bottomMargin = dp(8) }
-
             val atas = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL }
@@ -195,7 +254,6 @@ class MainActivity : ComponentActivity() {
                         arrayOf("#3B82F6", "#1D4ED8"), 99)
                     setPadding(dp(13), dp(6), dp(13), dp(6)) })
             kartuRiwayat.addView(atas)
-
             val fiturNyala = obj.optString("fitur", "")
             kartuRiwayat.addView(teks(
                 if (fiturNyala.isEmpty())
@@ -207,13 +265,11 @@ class MainActivity : ComponentActivity() {
                 "Status: ${obj.optString("status", "BERHASIL")}",
                 11f, "#60A5FA", true).apply {
                     setPadding(0, dp(4), 0, 0) })
-
             kartuRiwayat.setOnClickListener {
                 toast("Inject #$nomor  •  " +
                     obj.optString("waktu", "-")) }
             riwayatBox.addView(kartuRiwayat)
         }
-
         riwayatBox.addView(teksTengah("HAPUS SEMUA RIWAYAT",
             12f, "#F87171", true).apply {
                 background = bgStroke("#2A1218", "#5B1A22", 14)
@@ -235,7 +291,7 @@ class MainActivity : ComponentActivity() {
 
         try {
             val idVideo = resources.getIdentifier(
-                "rzrw_video", "raw", packageName)
+                "video_tanpa_recordify", "raw", packageName)
             if (idVideo != 0) {
                 val video = VideoView(this).apply {
                     layoutParams = FrameLayout.LayoutParams(
@@ -251,7 +307,7 @@ class MainActivity : ComponentActivity() {
                 videoView = video
                 akar.addView(video)
                 akar.addView(View(this).apply {
-                    setBackgroundColor(Color.parseColor("#CC0B0B10"))
+                    setBackgroundColor(Color.parseColor("#880B0B10"))
                     layoutParams = FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.MATCH_PARENT,
                         FrameLayout.LayoutParams.MATCH_PARENT) })
@@ -288,7 +344,7 @@ class MainActivity : ComponentActivity() {
         isi.addView(teksTengah("LOVE MLBB", 12f, "#60A5FA", true)
             .apply { letterSpacing = 0.35f
                 setPadding(0, dp(4), 0, 0) })
-        isi.addView(teksTengah("● AKTIF  •  v7.2  •  MLBB",
+        isi.addView(teksTengah("● AKTIF  •  v7.3  •  MLBB",
             10f, "#9CA3AF", true).apply {
                 letterSpacing = 0.12f
                 setPadding(0, dp(8), 0, 0) })
@@ -296,7 +352,6 @@ class MainActivity : ComponentActivity() {
             setPadding(0, dp(6), 0, 0) }
         isi.addView(jamText)
 
-        // ===== PROFIL =====
         isi.addView(judulBagian("PROFIL"))
         val kartuProfil = kartu()
         val barisProfil = LinearLayout(this).apply {
@@ -321,7 +376,87 @@ class MainActivity : ComponentActivity() {
         kartuProfil.addView(barisProfil)
         isi.addView(kartuProfil)
 
-        // ===== STATUS =====
+        // ===== SISTEM KEY =====
+        isi.addView(judulBagian("SISTEM KEY"))
+        val kartuKey = kartu()
+        statusKeyText = teks("", 13f, "#F59E0B", true)
+        kartuKey.addView(statusKeyText)
+        kartuKey.addView(teks(
+            "Masukin key buat buka tombol MULAI",
+            11f, "#777784").apply { setPadding(0, dp(5), 0, 0) })
+        inputKey = EditText(this).apply {
+            hint = "Masukin key di sini"
+            setHintTextColor(Color.parseColor("#555560"))
+            setTextColor(Color.parseColor("#FFFFFF"))
+            textSize = 15f
+            inputType = InputType.TYPE_CLASS_TEXT
+            background = bgStroke("#101018", "#23232F", 14)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+            if (keyAktif()) setText(keyBenar) }
+        kartuKey.addView(inputKey)
+        kartuKey.addView(teksTengah("AKTIFKAN KEY",
+            14f, "#FFFFFF", true).apply {
+                background = gradient(
+                    arrayOf("#3B82F6", "#1D4ED8"), 14)
+                setPadding(0, dp(15), 0, dp(15))
+                letterSpacing = 0.12f
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(10) }
+                setOnClickListener { aktifkanKey() } })
+        kartuKey.addView(teksTengah("HAPUS KEY",
+            12f, "#F87171", true).apply {
+                background = bgStroke("#2A1218", "#5B1A22", 14)
+                setPadding(0, dp(13), 0, dp(13))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(8) }
+                setOnClickListener {
+                    prefs.edit().putBoolean("key_aktif", false)
+                        .apply()
+                    inputKey.setText("")
+                    refreshKeyServer()
+                    toast("KEY DIHAPUS") } })
+        isi.addView(kartuKey)
+
+        // ===== PILIH SERVER =====
+        isi.addView(judulBagian("PILIH SERVER"))
+        val kartuServerPilih = kartu()
+        statusServerText = teks("", 13f, "#60A5FA", true)
+        kartuServerPilih.addView(statusServerText)
+        kartuServerPilih.addView(teks(
+            "Pilih server MLBB yang kamu pakai",
+            11f, "#777784").apply { setPadding(0, dp(5), 0, 0) })
+        serverButtons.clear()
+        val barisServer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) } }
+        listOf("ORIGINAL", "ADVANCE").forEachIndexed { i, nama ->
+            val btn = teksTengah("$nama SERVER", 12f,
+                "#9CA3AF", true).apply {
+                setPadding(0, dp(15), 0, dp(15))
+                letterSpacing = 0.06f
+                layoutParams = LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+                ).apply { if (i == 0) rightMargin = dp(8) }
+                setOnClickListener { pilihServer(nama) } }
+            serverButtons.add(btn)
+            barisServer.addView(btn) }
+        kartuServerPilih.addView(barisServer)
+        kartuServerPilih.addView(teks(
+            "Original: server biasa  •  Advance: server tes",
+            11f, "#777784").apply { setPadding(0, dp(10), 0, 0) })
+        isi.addView(kartuServerPilih)
+
         isi.addView(judulBagian("STATUS"))
         val kartuStatus = kartu()
         statusIzin = teks("", 13f, "#9CA3AF", true)
@@ -335,7 +470,6 @@ class MainActivity : ComponentActivity() {
             11f, "#777784").apply { setPadding(0, dp(10), 0, 0) })
         isi.addView(kartuStatus)
 
-        // ===== SERVER =====
         isi.addView(judulBagian("SERVER"))
         val kartuServer = kartu()
         val server = listOf(
@@ -355,7 +489,6 @@ class MainActivity : ComponentActivity() {
             kartuServer.addView(baris) }
         isi.addView(kartuServer)
 
-        // ===== STATISTIK =====
         isi.addView(judulBagian("STATISTIK"))
         val jumlahProyek = try {
             JSONArray(prefs.getString("projects", "[]")).length()
@@ -368,7 +501,7 @@ class MainActivity : ComponentActivity() {
             "14" to "Total Fitur",
             jumlahInject.toString() to "Total Inject",
             jumlahProyek.toString() to "Proyek Tersimpan",
-            "7.2" to "Versi")
+            "7.3" to "Versi")
         val barisStat = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL }
         statistik.forEachIndexed { idx, (angka, label) ->
@@ -386,14 +519,12 @@ class MainActivity : ComponentActivity() {
             barisStat.addView(kotak) }
         isi.addView(barisStat)
 
-        // ===== RIWAYAT INJECT =====
         isi.addView(judulBagian("RIWAYAT INJECT"))
         riwayatBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL }
         isi.addView(riwayatBox)
         refreshRiwayat()
 
-        // ===== MENU UTAMA =====
         isi.addView(judulBagian("MENU UTAMA"))
         tombolMulai = tombolBesar("MULAI",
             gradient(arrayOf("#3B82F6", "#1D4ED8"), 16),
@@ -411,17 +542,17 @@ class MainActivity : ComponentActivity() {
         isi.addView(tombolBesar("MULAI + LANGSUNG BUKA MLBB",
             gradient(arrayOf("#2563EB", "#1E40AF"), 16),
             "#FFFFFF") {
-            if (!izinOverlayAda()) bukaPengaturanIzin()
+            if (!keyAktif()) toast("AKTIFKAN KEY DULU")
+            else if (!izinOverlayAda()) bukaPengaturanIzin()
             else { nyalakanOverlay(); bukaMlbb() } })
         isi.addView(tombolBesar("MATIKAN OVERLAY",
             bgStroke("#2A1218", "#5B1A22", 16), "#F87171") {
             matikanOverlay() })
         isi.addView(tombolBesar("CEK ULANG STATUS",
             bgStroke("#15151E", "#23232F", 16), "#9CA3AF") {
-            perbaruiStatus(); refreshRiwayat()
+            perbaruiStatus(); refreshRiwayat(); refreshKeyServer()
             toast("STATUS DIPERBARUI") })
 
-        // ===== AKSI CEPAT =====
         isi.addView(judulBagian("AKSI CEPAT"))
         val aksiCepat = listOf(
             "MULAI" to { pencetMulai() },
@@ -441,7 +572,6 @@ class MainActivity : ComponentActivity() {
                     setOnClickListener { aksi() } }) }
         isi.addView(barisAksi)
 
-        // ===== FITUR =====
         isi.addView(judulBagian("FITUR DI MENU OVERLAY"))
         val fitur = listOf(
             Triple("EE", "Easy Enemy", "Musuh gampang"),
@@ -483,7 +613,6 @@ class MainActivity : ComponentActivity() {
             i += 2
         }
 
-        // ===== TEMA =====
         isi.addView(judulBagian("TEMA WARNA MENU"))
         val tema = listOf(
             "BIRU" to "#2563EB", "UNGU" to "#7C3AED",
@@ -503,7 +632,6 @@ class MainActivity : ComponentActivity() {
                         toast("TEMA $label DIPILIH") } }) }
         isi.addView(barisTema)
 
-        // ===== TRANSPARANSI =====
         isi.addView(judulBagian("PRATINJAU TRANSPARANSI LAYAR INI"))
         val barisAlpha = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL }
@@ -524,34 +652,36 @@ class MainActivity : ComponentActivity() {
                                 isiUtama.alpha = 1f }, 2500) } }) }
         isi.addView(barisAlpha)
 
-        // ===== CARA PAKAI =====
         isi.addView(judulBagian("CARA PAKAI"))
         val kartuCara = kartu()
         val langkah = listOf(
-            "1. Pencet IZIN TAMPIL DI ATAS APLIKASI LAIN",
-            "2. Nyalakan izin buat RZRW MOD, terus kembali",
-            "3. Pencet MULAI, logo kecil bakal melayang",
-            "4. Pencet logo melayang buat buka menu overlay",
-            "5. Tab BERANDA buat nyalakan fitur match",
-            "6. Isi ID Ruangan, ID Akun, ID Server kalau perlu",
-            "7. Tunggu 2 detik tiap nyalakan fitur",
-            "8. Pencet SUNTIK SEKARANG, tunggu sampai 100%",
-            "9. Riwayat inject otomatis kecatat di layar utama",
-            "10. Pencet MASUK MLBB, langsung main",
-            "11. Tab LAINNYA buat ukuran, transparansi, FPS, proyek",
-            "12. Tab VPN buat VPN Active dan Bypass",
-            "13. Menu bisa digeser, tahan bagian atasnya",
-            "14. Tombol - buat sembunyiin menu",
-            "15. Tombol ✕ buat matikan overlay sepenuhnya")
+            "1. Masukin key, pencet AKTIFKAN KEY",
+            "2. Pilih ORIGINAL SERVER atau ADVANCE SERVER",
+            "3. Pencet IZIN TAMPIL DI ATAS APLIKASI LAIN",
+            "4. Nyalakan izin buat RZRW MOD, terus kembali",
+            "5. Pencet MULAI, logo kecil bakal melayang",
+            "6. Pencet logo melayang buat buka menu overlay",
+            "7. Tab BERANDA buat nyalakan fitur match",
+            "8. Isi ID Ruangan, ID Akun, ID Server kalau perlu",
+            "9. Tunggu 2 detik tiap nyalakan fitur",
+            "10. Pencet SUNTIK SEKARANG, tunggu sampai 100%",
+            "11. Riwayat inject otomatis kecatat di layar utama",
+            "12. Pencet MASUK MLBB, langsung main",
+            "13. Tab LAINNYA buat ukuran, transparansi, FPS, proyek",
+            "14. Tab VPN buat VPN Active dan Bypass",
+            "15. Menu bisa digeser, tahan bagian atasnya",
+            "16. Tombol - buat sembunyiin menu",
+            "17. Tombol ✕ buat matikan overlay sepenuhnya")
         langkah.forEach { s ->
             kartuCara.addView(teks(s, 12f, "#D1D5DB").apply {
                 setPadding(0, dp(4), 0, dp(4)) }) }
         isi.addView(kartuCara)
 
-        // ===== TIPS =====
         isi.addView(judulBagian("TIPS"))
         val kartuTips = kartu()
         val tips = listOf(
+            "Key cuma perlu diaktifkan sekali, sesudah itu kesimpan",
+            "Pilih server sesuai MLBB yang kamu buka",
             "Nyalakan fitur sebelum masuk match",
             "Cek RIWAYAT INJECT buat lihat fitur terakhir yang nyala",
             "Simpan proyek biar nggak setting ulang tiap main",
@@ -566,20 +696,26 @@ class MainActivity : ComponentActivity() {
                 setPadding(0, dp(4), 0, dp(4)) }) }
         isi.addView(kartuTips)
 
-        // ===== FAQ =====
         isi.addView(judulBagian("TANYA JAWAB - PENCET BUAT BUKA"))
         val faq = listOf(
+            "Key-nya apa?" to
+                "Key gratisnya RZRW-FREE-XCMOD-1234, " +
+                "masukin persis kayak gitu, huruf besar semua.",
+            "Tombol MULAI nggak bisa?" to
+                "Key belum aktif. Masukin key dulu, " +
+                "pencet AKTIFKAN KEY.",
+            "Original sama Advance bedanya apa?" to
+                "Original server biasa, Advance server tes. " +
+                "Pilih yang sesuai sama MLBB kamu.",
+            "Background gerak nggak muncul?" to
+                "Nama file video di res/raw harus " +
+                "video_tanpa_recordify.mp4",
             "Riwayat inject kok kosong?" to
-                "Belum pernah suntik sampai 100%. Suntik dulu " +
-                "dari menu overlay, terus balik ke layar ini.",
+                "Belum pernah suntik sampai 100%.",
             "Logo melayang nggak muncul?" to
-                "Izin overlay belum nyala. Pencet tombol izin, " +
-                "nyalakan, kembali, terus pencet MULAI lagi.",
-            "Menu overlay nggak bisa dipencet?" to
-                "Geser menunya dulu, atau sembunyiin pakai tombol - " +
-                "terus buka lagi dari logo melayang.",
+                "Izin overlay belum nyala.",
             "Fitur lama nyalanya?" to
-                "Emang 2 detik tiap fitur, itu proses loadingnya.",
+                "Emang 2 detik tiap fitur.",
             "Proyek tersimpan di mana?" to
                 "Di tab LAINNYA, bagian PROYEK TERSIMPAN.",
             "VPN buat apa?" to
@@ -602,11 +738,11 @@ class MainActivity : ComponentActivity() {
                         View.GONE else View.VISIBLE }
             isi.addView(kartuFaq) }
 
-        // ===== CHANGELOG =====
         isi.addView(judulBagian("RIWAYAT PEMBARUAN"))
         val kartuLog = kartu()
         val log = listOf(
-            "v7.2" to "Menu RIWAYAT INJECT di layar utama",
+            "v7.3" to "Sistem key dan pilih Original / Advance server",
+            "v7.2" to "Menu RIWAYAT INJECT, background gerak diperbaiki",
             "v7.1" to "Noob Enemy, Stable Ping, Enemy High Ping, " +
                 "Smooth Gameplay, No Delay Match, No AFK Team",
             "v7.0" to "Tab VPN, VPN Active, Bypass",
@@ -634,16 +770,18 @@ class MainActivity : ComponentActivity() {
             kartuLog.addView(baris) }
         isi.addView(kartuLog)
 
-        // ===== INFO =====
         isi.addView(judulBagian("INFO APLIKASI"))
         val kartuInfo = kartu()
         val info = listOf(
             "Nama" to "RZRW MOD",
-            "Versi" to "7.2",
+            "Versi" to "7.3",
             "Game" to "Mobile Legends",
+            "Sistem key" to "Ada",
+            "Pilih server" to "Original / Advance",
             "Tab menu" to "BERANDA, LAINNYA, VPN",
             "Total fitur" to "14 fitur",
             "Riwayat inject" to "Ada, di layar utama",
+            "Background" to "video_tanpa_recordify",
             "Simpan proyek" to "Ada, di tab LAINNYA",
             "Simpan otomatis" to "Ada, di tab LAINNYA",
             "Tampilkan FPS" to "Ada, di tab LAINNYA",
@@ -652,7 +790,6 @@ class MainActivity : ComponentActivity() {
             "Data" to "ID Ruangan, Akun, Server",
             "Suntik" to "0-100% progress bar",
             "Loading awal" to "0-100%",
-            "Video background" to "Ada",
             "Logo melayang" to "Bisa digeser",
             "Menu overlay" to "Bisa digeser")
         info.forEach { (kiri, kanan) ->
@@ -679,6 +816,7 @@ class MainActivity : ComponentActivity() {
                 FrameLayout.LayoutParams.MATCH_PARENT)
             addView(isi) })
         setContentView(akar)
+        refreshKeyServer()
         perbaruiStatus()
     }
 
@@ -720,22 +858,30 @@ class MainActivity : ComponentActivity() {
         if (izinOverlayAda()) {
             statusIzin.text = "● IZIN OVERLAY: SUDAH DIIZINKAN"
             statusIzin.setTextColor(Color.parseColor("#60A5FA"))
-            tombolMulai.text = "MULAI"
         } else {
             statusIzin.text = "● IZIN OVERLAY: BELUM DIIZINKAN"
             statusIzin.setTextColor(Color.parseColor("#F59E0B"))
-            tombolMulai.text = "KASIH IZIN DULU"
         }
+        tombolMulai.text = when {
+            !keyAktif() -> "AKTIFKAN KEY DULU"
+            !izinOverlayAda() -> "KASIH IZIN DULU"
+            else -> "MULAI" }
         if (overlayNyala) {
-            statusOverlay.text = "● OVERLAY: NYALA, PENCET LOGO MELAYANG"
+            statusOverlay.text =
+                "● OVERLAY: NYALA  •  ${serverPilihan()} SERVER"
             statusOverlay.setTextColor(Color.parseColor("#60A5FA"))
         } else {
-            statusOverlay.text = "● OVERLAY: MATI"
+            statusOverlay.text =
+                "● OVERLAY: MATI  •  ${serverPilihan()} SERVER"
             statusOverlay.setTextColor(Color.parseColor("#777784"))
         }
     }
 
     private fun pencetMulai() {
+        if (!keyAktif()) {
+            toast("AKTIFKAN KEY DULU")
+            return
+        }
         if (!izinOverlayAda()) {
             bukaPengaturanIzin()
             return
@@ -749,7 +895,8 @@ class MainActivity : ComponentActivity() {
             overlayNyala = true
             perbaruiStatus()
             Toast.makeText(this,
-                "OVERLAY NYALA, PENCET LOGO MELAYANG",
+                "OVERLAY NYALA (${serverPilihan()} SERVER), " +
+                "PENCET LOGO MELAYANG",
                 Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             overlayNyala = false
