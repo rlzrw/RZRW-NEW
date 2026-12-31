@@ -7,6 +7,8 @@ import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -29,6 +31,7 @@ import androidx.activity.ComponentActivity
 class MainActivity : ComponentActivity() {
 
     private var statusText: TextView? = null
+    private var serverText: TextView? = null
     private var videoBg: VideoView? = null
     private val kunciBenar = "RZRW-FREE-XCMOD-1234"
     private val linkSaluran =
@@ -262,6 +265,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun refreshServer() {
+        val cm = getSystemService(ConnectivityManager::class.java)
+        val jaringan = cm?.activeNetwork
+        val bisa = jaringan?.let {
+            cm.getNetworkCapabilities(it)
+                ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } ?: false
+        serverText?.text =
+            if (bisa) "●  Server: Online" else "●  Server: Offline"
+        serverText?.setTextColor(Color.parseColor(
+            if (bisa) "#22C55E" else "#EF4444"))
+    }
+
     private fun refreshStatus() {
         val izin = Settings.canDrawOverlays(this)
         statusText?.text =
@@ -269,6 +285,7 @@ class MainActivity : ComponentActivity() {
             else "●  Izin belum aktif"
         statusText?.setTextColor(Color.parseColor(
             if (izin) "#FFFFFF" else "#F59E0B"))
+        refreshServer()
     }
 
     override fun onResume() {
@@ -436,6 +453,10 @@ class MainActivity : ComponentActivity() {
             setPadding(0, dp(7), 0, 0)
         }
         statusCard.addView(statusText)
+        serverText = text("", 14f, "#22C55E", true).apply {
+            setPadding(0, dp(5), 0, 0)
+        }
+        statusCard.addView(serverText)
         statusCard.addView(text(
             "Ketuk foto RZ buat buka / tutup menu, tahan buat geser",
             12f, "#D1D5DB"
